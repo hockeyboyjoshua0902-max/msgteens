@@ -62,30 +62,56 @@
       <a href="join.html?next=submit.html" class="btn-primary">Log In / Sign Up</a>
     </div>
 
+    <div class="form-card story-card story-login" id="storyNotReady" hidden>
+      <p id="notReadyText"></p>
+      <a href="join.html" class="btn-primary">Go to my account</a>
+    </div>
+
     <div class="form-card story-card" id="storyCard" hidden>
       <form class="story-form" id="storyForm">
         <fieldset>
-          <legend>Who is being nominated? <span class="req">*</span></legend>
-          <label class="choice"><input type="radio" name="submissionType" value="self" required> I am submitting my own story.</label>
-          <label class="choice"><input type="radio" name="submissionType" value="nominee" required> I am nominating someone else.</label>
+          <legend>Who is this story about? <span class="req">*</span></legend>
+          <label class="choice"><input type="radio" name="submissionType" value="self" required> Me: I am submitting my own story.</label>
+          <label class="choice"><input type="radio" name="submissionType" value="nominee" required> Another teen: I am nominating someone else.</label>
+          <label class="choice"><input type="radio" name="submissionType" value="group" required> A group of 2 to 15 teens.</label>
+        </fieldset>
+
+        <!-- Group stories -->
+        <fieldset id="groupDetails" hidden>
+          <legend>The Group</legend>
+          <div class="row">
+            <label><span>Group name <span class="req">*</span></span>
+              <input type="text" id="groupName" maxlength="200" placeholder="e.g. Central Catholic Food Drive Team"></label>
+            <label><span>Organization or school</span>
+              <input type="text" id="groupOrg" maxlength="200" placeholder="e.g. BTO"></label>
+          </div>
+          <p class="hint">Add every teen in the group. Only their first name and last initial are shown publicly. Teens under 18 need a parent's email: each parent approves before the story goes up.</p>
+          <div id="memberRows" class="member-rows"></div>
+          <button type="button" class="btn-outline" id="addMember">+ Add another teen</button>
         </fieldset>
 
         <fieldset id="storyDetails" hidden>
-          <legend data-self="My Story" data-nominee="Someone Else’s Story"></legend>
-          <p class="hint" data-self="Share your own experience and tell us what happened." data-nominee="Tell us about the teen you are nominating and why their story matters."></p>
-          <label><span><span data-self="Name" data-nominee="Teen’s name"></span> <span class="req">*</span></span>
-            <input type="text" id="teenName" required maxlength="200"></label>
-          <div class="row">
+          <legend data-self="My Story" data-nominee="Someone Else’s Story" data-group="The Group’s Story"></legend>
+          <p class="hint" data-self="Share your own experience and tell us what happened." data-nominee="Tell us about the teen you are nominating and why their story matters." data-group="Tell us what the group did together and why it matters."></p>
+          <label data-only="self nominee"><span><span data-self="Name" data-nominee="Teen’s name"></span> <span class="req">*</span></span>
+            <input type="text" id="teenName" maxlength="200"></label>
+          <div class="row" data-only="self nominee">
             <label><span><span data-self="Age" data-nominee="Teen’s age"></span> <span class="req">*</span></span>
-              <input type="number" id="teenAge" required min="5" max="25"></label>
+              <input type="number" id="teenAge" min="5" max="25"></label>
             <label><span data-self="Grade level" data-nominee="Teen’s grade level"></span>
               <select id="gradeLevel"><option value="">Choose…</option><option>6th</option><option>7th</option><option>8th</option><option>9th</option><option>10th</option><option>11th</option><option>12th</option><option>Other</option></select></label>
           </div>
-          <label><span><span data-self="School name" data-nominee="Teen’s school name"></span> <span class="req">*</span></span>
-            <input type="text" id="storySchool" required maxlength="200"></label>
+          <label data-only="self nominee"><span><span data-self="School name" data-nominee="Teen’s school name"></span> <span class="req">*</span></span>
+            <input type="text" id="storySchool" maxlength="200"></label>
           <label data-only="self"><span>City / State <span class="req">*</span></span>
             <input type="text" id="cityState" maxlength="200" placeholder="e.g. Pittsburgh, PA"></label>
-          <label><span><span data-self="What happened?" data-nominee="What did the teen do?"></span> <span class="req">*</span></span>
+          <div data-only="nominee" id="nomineeParent" hidden>
+            <label><span>Teen’s parent or guardian’s email <span class="req">*</span></span>
+              <input type="email" id="nomineeParentEmail" maxlength="200"></label>
+            <p class="hint">Because this teen is under 18, we'll email their parent or guardian to approve the story and photo first.</p>
+            <label class="choice"><input type="checkbox" id="iAmParent"> I am this teen's parent or guardian.</label>
+          </div>
+          <label><span><span data-self="What happened?" data-nominee="What did the teen do?" data-group="What did the group do?"></span> <span class="req">*</span></span>
             <textarea id="storyBody" required maxlength="10000"></textarea></label>
           <label><span>Why is this story important? <span class="req">*</span></span>
             <textarea id="whyImportant" required maxlength="10000"></textarea></label>
@@ -97,7 +123,8 @@
             <input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
           <label>Photo description (optional)
             <input type="text" id="photoDescription" maxlength="1000"></label>
-          <label class="choice"><input type="checkbox" id="permission" required> MSG Teens has permission to share this story and photo. <span class="req">*</span></label>
+          <p class="hint">For teens under 18, the photo is shown only if every parent says yes to it.</p>
+          <label class="choice"><input type="checkbox" id="permission" required> <span data-self="MSG Teens has permission to share this story and photo." data-nominee="MSG Teens has permission to share this story and photo." data-group="Every teen listed agreed to be featured, and MSG Teens has permission to share this story and photo."></span> <span class="req">*</span></label>
         </fieldset>
 
         <button type="submit" id="storySubmit" hidden>Submit Story →</button>
@@ -140,8 +167,10 @@ const db = MSG.db;
   const storyMsg = document.getElementById('storyMsg');
   const storyBtn = document.getElementById('storySubmit');
   const field = id => document.getElementById(id);
+  const make = MSG.make;
   let currentUser = null;
   let currentProfile = null;
+  let currentStatus = null;
 
   function showStoryMessage(text, isError) {
     storyMsg.textContent = text;
@@ -151,13 +180,29 @@ const db = MSG.db;
 
   function setStorySteps(visible) {
     ['storyDetails', 'storyPhoto', 'storySubmit'].forEach(id => { field(id).hidden = !visible; });
+    if (!visible) field('groupDetails').hidden = true;
+  }
+
+  // The nominee's parent email is needed only for a teen under 18.
+  function updateNomineeParent() {
+    const type = storyForm.submissionType.value;
+    const age = parseInt(field('teenAge').value, 10);
+    const needed = type === 'nominee' && age < 18;
+    field('nomineeParent').hidden = !needed;
+    field('nomineeParentEmail').required = needed;
   }
 
   function applySubmissionType(type) {
     setStorySteps(true);
-    storyForm.querySelectorAll('[data-self]').forEach(el => { el.textContent = el.dataset[type]; });
-    storyForm.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== type; });
+    field('groupDetails').hidden = type !== 'group';
+    storyForm.querySelectorAll('[data-self]').forEach(el => { el.textContent = el.dataset[type] || el.dataset.nominee; });
+    storyForm.querySelectorAll('[data-only]').forEach(el => { el.hidden = !el.dataset.only.split(' ').includes(type); });
     field('cityState').required = type === 'self';
+    ['teenName', 'teenAge', 'storySchool'].forEach(id => { field(id).required = type !== 'group'; });
+    field('groupName').required = type === 'group';
+    if (type === 'group' && !field('memberRows').children.length) { addMember(true); addMember(false); }
+    field('memberRows').querySelectorAll('input, select').forEach(input => { input.disabled = type !== 'group'; });
+    updateNomineeParent();
     // Pre-fill your own name/school for your own story; clear them again for a nomination.
     [['teenName', 'name'], ['storySchool', 'school']].forEach(([id, key]) => {
       const mine = currentProfile && currentProfile[key];
@@ -167,15 +212,88 @@ const db = MSG.db;
     });
   }
 
+  // ── Group members: one row per teen (2 to 15) ──
+  const grades = ['6th', '7th', '8th', '9th', '10th', '11th', '12th', 'Other'];
+  function addMember(isMe) {
+    const rows = field('memberRows');
+    if (rows.children.length >= 15) return;
+    const row = make('div', 'member-row');
+    const input = (key, label, attrs) => {
+      const el = make('input');
+      el.dataset.key = key;
+      Object.assign(el, attrs);
+      el.setAttribute('aria-label', label);
+      el.placeholder = label;
+      return el;
+    };
+    const grade = make('select');
+    grade.dataset.key = 'grade_level';
+    grade.setAttribute('aria-label', 'Grade');
+    grade.append(new Option('Grade…', ''), ...grades.map(g => new Option(g)));
+    const age = input('age', 'Age', { type: 'number', min: 5, max: 25, required: true });
+    const parent = input('parent_email', "Parent's email (under 18)", { type: 'email', maxLength: 200 });
+    age.addEventListener('input', () => { parent.required = parseInt(age.value, 10) < 18; });
+    const me = make('label', 'choice member-me');
+    const meBox = make('input');
+    meBox.type = 'checkbox';
+    meBox.dataset.key = 'is_me';
+    me.append(meBox, ' This is me');
+    const remove = make('button', 'member-remove', 'Remove');
+    remove.type = 'button';
+    remove.addEventListener('click', () => { if (rows.children.length > 2) row.remove(); });
+    row.append(
+      input('first_name', 'First name', { type: 'text', maxLength: 100, required: true }),
+      input('last_initial', 'Last initial', { type: 'text', maxLength: 1, required: true }),
+      age, grade,
+      input('school', 'School', { type: 'text', maxLength: 200 }),
+      input('role', 'Role (e.g. organized donations)', { type: 'text', maxLength: 200 }),
+      parent, me, remove
+    );
+    if (isMe && currentProfile) {
+      row.querySelector('[data-key=first_name]').value = (currentProfile.name || '').split(' ')[0];
+      row.querySelector('[data-key=last_initial]').value = ((currentProfile.name || '').split(' ')[1] || '').charAt(0);
+      row.querySelector('[data-key=school]').value = currentProfile.school || '';
+      meBox.checked = true;
+    }
+    rows.appendChild(row);
+  }
+  field('addMember').addEventListener('click', () => addMember(false));
+
+  function readMembers() {
+    return [...field('memberRows').children].map(row => {
+      const get = key => row.querySelector('[data-key=' + key + ']');
+      const age = parseInt(get('age').value, 10);
+      return {
+        first_name: get('first_name').value.trim(),
+        last_initial: get('last_initial').value.trim().toUpperCase(),
+        age,
+        grade_level: get('grade_level').value || null,
+        school: get('school').value.trim() || null,
+        role: get('role').value.trim() || null,
+        parent_email: age < 18 ? get('parent_email').value.trim() : null,
+        user_id: get('is_me').checked ? currentUser.id : null
+      };
+    });
+  }
+
   MSG.onAuth(async session => {
     currentUser = session ? session.user : null;
     field('storyLogin').hidden = !!currentUser;
-    field('storyCard').hidden = !currentUser;
     currentProfile = null;
+    currentStatus = null;
+    let reason = null;
     if (currentUser) {
-      const { data } = await db.from('profiles').select('name, school').eq('id', currentUser.id).single();
+      const [{ data }, status] = await Promise.all([
+        db.from('profiles').select('name, school').eq('id', currentUser.id).single(),
+        MSG.myStatus()
+      ]);
       currentProfile = data;
+      currentStatus = status;
+      reason = MSG.notReadyReason(status);
     }
+    field('notReadyText').textContent = reason || '';
+    field('storyNotReady').hidden = !reason;
+    field('storyCard').hidden = !currentUser || !!reason;
   });
 
   storyForm.addEventListener('change', e => {
@@ -184,44 +302,59 @@ const db = MSG.db;
       applySubmissionType(e.target.value);
     }
   });
+  field('teenAge').addEventListener('input', updateNomineeParent);
+  field('iAmParent').addEventListener('change', e => {
+    if (e.target.checked && currentUser) field('nomineeParentEmail').value = currentUser.email;
+  });
 
   storyForm.addEventListener('submit', async e => {
     e.preventDefault();
     if (!db || !currentUser) return showStoryMessage('Please log in to submit a story.', true);
     const type = storyForm.submissionType.value;
     const file = field('photoFile').files[0];
-    if (file && file.size > 5 * 1024 * 1024) return showStoryMessage('That photo is larger than 5 MB. Please choose a smaller one.', true);
+    const members = type === 'group' ? readMembers() : [];
+    if (type === 'group' && members.length < 2) return showStoryMessage('A group story needs at least 2 teens.', true);
 
     storyBtn.disabled = true;
     storyBtn.textContent = file ? 'Uploading photo...' : 'Submitting...';
     storyMsg.hidden = true;
     try {
-      let photoPath = null;
-      if (file) {
-        const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
-        photoPath = currentUser.id + '/' + crypto.randomUUID() + '.' + ext;
-        const { error } = await db.storage.from('story-photos').upload(photoPath, file, { contentType: file.type || undefined });
-        if (error) throw error;
-        storyBtn.textContent = 'Submitting...';
-      }
+      const photoPath = file ? await MSG.uploadPhoto('story-photos', file) : null;
+      storyBtn.textContent = 'Submitting...';
       const val = id => field(id).value.trim();
-      const { error } = await db.from('stories').insert({
+      const group = type === 'group';
+      const age = group ? null : parseInt(val('teenAge'), 10);
+      const nomineeParent = type === 'nominee' && age < 18 ? val('nomineeParentEmail') : null;
+      const { data: story, error } = await db.from('stories').insert({
         submission_type: type,
-        teen_name: val('teenName'),
-        teen_age: parseInt(val('teenAge'), 10),
-        grade_level: val('gradeLevel') || null,
-        school: val('storySchool'),
+        teen_name: group ? val('groupName') : val('teenName'),
+        teen_age: age,
+        grade_level: group ? null : val('gradeLevel') || null,
+        school: group ? val('groupOrg') || null : val('storySchool'),
         city_state: type === 'self' ? val('cityState') : null,
+        parent_email: nomineeParent,
         body: val('storyBody'),
         why_important: val('whyImportant'),
         photo_path: photoPath,
         photo_description: val('photoDescription') || null,
         permission: field('permission').checked
-      });
+      }).select('id').single();
       if (error) throw error;
+      if (group) {
+        const { error: memberError } = await db.from('story_members').insert(members.map(m => ({ ...m, story_id: story.id })));
+        if (memberError) throw memberError;
+      }
+      // Email every parent who has to approve this story.
+      const parents = type === 'self' && currentStatus && currentStatus.minor ? [currentStatus.parent_email]
+        : type === 'nominee' ? [nomineeParent] : members.map(m => m.parent_email);
+      const asked = parents.filter(Boolean).length > 0;
+      if (asked) await MSG.askParents(parents);
       storyForm.reset();
+      field('memberRows').replaceChildren();
       setStorySteps(false);
-      showStoryMessage('✓ Thank you! Your story was submitted and will appear once our team reviews it.');
+      showStoryMessage('✓ Thank you! Your story was submitted.' + (asked
+        ? " We emailed the parent(s) of the teens under 18. It will appear once they approve it and our team reviews it."
+        : ' It will appear once our team reviews it.'));
     } catch (err) {
       console.error(err);
       showStoryMessage('Sorry, your story could not be submitted' + (err && err.message ? ': ' + err.message : '. Please try again.'), true);

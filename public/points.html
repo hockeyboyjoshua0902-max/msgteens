@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Points Work — MSG Teens</title>
+<meta name="description" content="How MSG Teens members earn points and climb the monthly leaderboard.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- NAV (same on every page; generated together so they stay in sync) -->
+<nav>
+  <div class="nav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="14" cy="14" r="5" fill="#5B3FD4"/>
+          <circle cx="4" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="4" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <line x1="9" y1="11" x2="6" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="11" x2="22" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="9" y1="17" x2="6" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="17" x2="22" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+      <span class="nav-logo-text">MSG Teens</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="stories.html">Wall of Fame</a></li>
+      <li><a href="submit.html">Submit a Story</a></li>
+      <li><a href="research.html">Research</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="join.html" class="nav-cta">Join Now</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main>
+<header class="page-hero">
+  <div class="container">
+    <p class="eyebrow">Points</p>
+    <h1>How points work</h1>
+    <p>Teens earn points for real good work that our team has checked. The top teens each month get a spot on the leaderboard.</p>
+  </div>
+</header>
+
+<section class="section">
+  <div class="container narrow">
+    <h2 class="area-title">Earning points</h2>
+    <div class="table-wrap">
+      <table class="rules-table">
+        <thead><tr><th>What you do</th><th>Points</th><th>When it's awarded</th></tr></thead>
+        <tbody id="rulesRows"><tr><td colspan="3">Loading…</td></tr></tbody>
+      </table>
+    </div>
+
+    <h2 class="area-title">The rules</h2>
+    <ul class="rules-list">
+      <li>Points go to the teen the good work is about, not to whoever submitted it.</li>
+      <li>Only teen accounts earn points or appear on the leaderboard.</li>
+      <li>Every point is checked by an admin first. No points for likes or comments.</li>
+      <li id="capRule">Volunteer hours count up to a monthly limit.</li>
+      <li>In a group story, every member with an account gets the full story points.</li>
+      <li>Log volunteer hours, Teens in Action activities and partner challenges on <a href="join.html">your account page</a>, with a photo or an adult who can confirm it.</li>
+      <li>The leaderboard resets on the 1st of each month. Your all-time total keeps growing, with badges at 50, 100 and 250 points.</li>
+      <li>Points can be removed later if something turns out not to be true.</li>
+    </ul>
+    <p><a href="join.html" class="btn-primary">Join and start earning →</a></p>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <strong>MSG Teens</strong>
+        Misunderstood. Just like MSG.<br>
+        Founded by Joshua Wright (Central Catholic) · Co&#8209;founder Annabelle Wright · Pittsburgh, PA
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="stories.html">Wall of Fame</a>
+        <a href="submit.html">Submit a Story</a>
+        <a href="research.html">Research</a>
+        <a href="about.html">About</a>
+        <a href="join.html">Join</a>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 MSG Teens. All rights reserved.</div>
+  </div>
+</footer>
+
+<!-- config.js is generated at build time from Vercel environment variables (scripts/build-config.js) -->
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+<script>
+  // The values come from the point_rules table, so this page always matches what's awarded.
+  (async () => {
+    const rows = document.getElementById('rulesRows');
+    const { data, error } = MSG.db ? await MSG.db.from('point_rules').select('action, label, points, per, awarded').order('sort')
+      : { error: 'not configured' };
+    if (error) {
+      console.error('Could not load the point rules:', error);
+      rows.replaceChildren(MSG.make('tr', null, ''));
+      rows.firstChild.appendChild(MSG.make('td', null, "The point values couldn't load right now. Please try again later."));
+      rows.firstChild.firstChild.colSpan = 3;
+      return;
+    }
+    const cap = data.find(r => r.action === 'volunteer_hours_cap');
+    if (cap) document.getElementById('capRule').textContent = 'Volunteer hours count up to ' + cap.points + ' hours a month.';
+    rows.replaceChildren(...data.filter(r => r !== cap).map(r => {
+      const tr = MSG.make('tr');
+      tr.append(
+        MSG.make('td', null, r.label),
+        MSG.make('td', 'rules-points', r.points == null ? 'Set per challenge' : r.points + (r.per ? ' per ' + r.per : '')),
+        MSG.make('td', null, r.awarded)
+      );
+      return tr;
+    }));
+  })();
+</script>
+</body>
+</html>

@@ -65,6 +65,10 @@
           <input type="text" placeholder="Your name" id="name" required maxlength="200" aria-label="Your name">
           <input type="email" placeholder="Email address" id="email" required autocomplete="email" aria-label="Email address">
           <input type="password" placeholder="Password (at least 6 characters)" id="password" required minlength="6" autocomplete="new-password" aria-label="Password">
+          <label class="field-label">Birthdate <span>(kept private)</span>
+            <input type="date" id="birthdate" required></label>
+          <input type="email" placeholder="Parent or guardian's email" id="parentEmail" autocomplete="off" aria-label="Parent or guardian's email" hidden>
+          <p class="field-note" id="ageNote" hidden></p>
           <input type="text" placeholder="School name" id="school" maxlength="200" aria-label="School name">
           <select id="role" aria-label="I am a...">
             <option value="">I am a...</option>
@@ -93,8 +97,10 @@
         <h2>My account</h2>
         <p class="account-name">Welcome, <strong id="accountName"></strong>!</p>
         <p class="account-meta"><span id="accountSchool"></span><span id="accountPoints"></span></p>
+        <div class="notice" id="statusBox" hidden></div>
         <div class="account-actions">
           <a href="submit.html" class="btn-primary">Submit a Story</a>
+          <a href="parent.html" id="parentLink" class="btn-outline" hidden>My teen's approvals</a>
           <a href="admin.html" id="adminLink" class="btn-outline" hidden>Admin panel</a>
           <button type="button" id="logoutBtn" class="btn-outline">Log Out</button>
         </div>
@@ -109,6 +115,57 @@
         <li><span><strong>Earn points</strong> for doing good in your community.</span></li>
         <li><span><strong>Get featured</strong> on the Wall of Fame and the leaderboard.</span></li>
       </ul>
+      <p><a class="text-link" href="points.html">How points work →</a></p>
+      <p class="field-note">MSG Teens is for ages 13 and up. Teens under 18 need a parent or guardian to approve their account. <a href="parent.html">Parents: review approvals →</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- Shown once logged in: points (teens) and group stories you're part of -->
+<section class="section" id="myStuff" hidden>
+  <div class="container narrow">
+    <div id="pointsArea" hidden>
+      <h2 class="area-title">My points</h2>
+      <div class="points-stats">
+        <p><strong id="monthPoints">0</strong> this month</p>
+        <p><strong id="allPoints">0</strong> all-time</p>
+      </div>
+      <p class="badges" id="badges"></p>
+      <p><a class="text-link" href="points.html">How points work →</a></p>
+
+      <h3 class="area-subtitle">Log my impact</h3>
+      <p class="field-note" id="logLocked" hidden></p>
+      <form class="story-form log-form" id="logForm">
+        <div class="row">
+          <label><span>What kind of good work? <span class="req">*</span></span>
+            <select id="logType" required>
+              <option value="volunteer_hours">Volunteer hours</option>
+              <option value="activity">Teens in Action activity</option>
+              <option value="challenge">Partner challenge</option>
+            </select></label>
+          <label><span>Date <span class="req">*</span></span>
+            <input type="date" id="logDate" required></label>
+        </div>
+        <label><span>What did you do? <span class="req">*</span></span>
+          <input type="text" id="logWhat" required maxlength="300" placeholder="e.g. Led a food drive at school"></label>
+        <label id="logHoursLabel"><span>Hours <span class="req">*</span></span>
+          <input type="number" id="logHours" min="0.5" max="24" step="0.5"></label>
+        <label><span>Proof: a photo <span class="req" id="photoReq" hidden>*</span></span>
+          <input type="file" id="logPhoto" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
+        <label id="logContactLabel"><span>…or an adult who can confirm it (name and email)</span>
+          <input type="text" id="logContact" maxlength="300" placeholder="e.g. Coach Rivera, rivera@school.org"></label>
+        <button type="submit">Send for approval →</button>
+        <p class="form-msg" id="logMsg" hidden></p>
+      </form>
+
+      <h3 class="area-subtitle">Points history</h3>
+      <ul class="history" id="history"></ul>
+    </div>
+
+    <div id="groupArea" hidden>
+      <h2 class="area-title">My group stories</h2>
+      <p class="field-note">Group stories that may include you. Tell us if one is you, and an admin will link it to your account.</p>
+      <ul class="history" id="groupSpots"></ul>
     </div>
   </div>
 </section>
@@ -147,7 +204,17 @@ const db = MSG.db;
   const msg = document.getElementById('formMsg');
   // After logging in, go back to the page that sent you here (only our own pages).
   const next = new URLSearchParams(location.search).get('next');
-  const nextPage = ['index.html', 'submit.html', 'research.html', 'stories.html', 'gitanjali-rao.html', 'admin.html'].includes(next) ? next : null;
+  const nextPage = ['index.html', 'submit.html', 'research.html', 'stories.html', 'gitanjali-rao.html', 'points.html', 'admin.html'].includes(next) ? next : null;
+  const field = id => document.getElementById(id);
+  const make = MSG.make;
+
+  // Whole years old today, from a yyyy-mm-dd date.
+  function ageOf(date) {
+    if (!date) return null;
+    const born = new Date(date + 'T00:00'), now = new Date();
+    const hadBirthday = now.getMonth() > born.getMonth() || (now.getMonth() === born.getMonth() && now.getDate() >= born.getDate());
+    return now.getFullYear() - born.getFullYear() - (hadBirthday ? 0 : 1);
+  }
 
   function showMessage(text, isError) {
     msg.textContent = text;
@@ -162,13 +229,186 @@ const db = MSG.db;
   }
 
   async function showAccount(user) {
-    const { data: profile } = await db.from('profiles')
-      .select('name, school, points, is_admin').eq('id', user.id).single();
-    document.getElementById('accountName').textContent = profile ? profile.name : user.email;
-    document.getElementById('accountSchool').textContent = profile && profile.school ? profile.school : '';
-    document.getElementById('adminLink').hidden = !(profile && profile.is_admin);
-    document.getElementById('accountPoints').textContent = '🏆 ' + (profile ? profile.points : 0) + ' points';
+    const [{ data: profile }, status] = await Promise.all([
+      db.from('profiles').select('name, school, points, is_admin, role').eq('id', user.id).single(),
+      MSG.myStatus()
+    ]);
+    field('accountName').textContent = profile ? profile.name : user.email;
+    field('accountSchool').textContent = profile && profile.school ? profile.school : '';
+    field('adminLink').hidden = !(profile && profile.is_admin);
+    field('parentLink').hidden = !(status && (status.is_parent || status.role === 'parent'));
+    field('accountPoints').textContent = '🏆 ' + (profile ? profile.points : 0) + ' points';
+    renderStatus(status);
     showView('account');
+    field('myStuff').hidden = false;
+    loadPoints(profile, status);
+    loadGroupSpots();
+  }
+
+  // ── Account set-up banner: birthdate missing, or waiting for a parent ──
+  function renderStatus(status) {
+    const box = field('statusBox');
+    box.replaceChildren();
+    box.hidden = !status || status.cleared;
+    if (box.hidden) return;
+    if (!status.has_birthdate) {
+      box.append(make('p', null, 'Add your birthdate to submit stories and earn points. It is kept private.'), ageForm(true));
+      return;
+    }
+    const declined = ['declined', 'withdrawn'].includes(status.parent_decision);
+    box.append(make('p', null, declined
+      ? 'Your parent or guardian (' + status.parent_email + ') said no. You can still read, like and comment. If that was the wrong email, change it below.'
+      : 'Waiting for your parent or guardian to approve your account. We emailed ' + status.parent_email + '. Until then you can read, like and comment.'));
+    if (!declined) {
+      const resend = make('button', 'btn-outline', 'Resend the email');
+      resend.type = 'button';
+      resend.addEventListener('click', async () => {
+        resend.disabled = true;
+        const sent = await MSG.askParents([status.parent_email]);
+        resend.textContent = sent ? 'Sent ✓' : 'Could not send. Try again in a minute.';
+        setTimeout(() => { resend.disabled = false; resend.textContent = 'Resend the email'; }, 60000);
+      });
+      box.appendChild(resend);
+    }
+    box.appendChild(ageForm(false));
+  }
+
+  // Birthdate (only when missing) + parent email; saving asks the parent again.
+  function ageForm(askBirthdate) {
+    const form = make('form', 'signup-form inline-form');
+    const birth = make('input');
+    birth.type = 'date';
+    birth.required = true;
+    birth.setAttribute('aria-label', 'Birthdate');
+    const parent = make('input');
+    parent.type = 'email';
+    parent.placeholder = askBirthdate ? "Parent or guardian's email (if you're under 18)" : "Parent or guardian's email";
+    parent.setAttribute('aria-label', "Parent or guardian's email");
+    parent.required = !askBirthdate;
+    const save = make('button', null, askBirthdate ? 'Save' : 'Change email');
+    save.type = 'submit';
+    if (askBirthdate) form.appendChild(birth);
+    form.append(parent, save);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const age = askBirthdate ? ageOf(birth.value) : null;
+      if (age !== null && age < 13) return showMessage('MSG Teens is for ages 13 and up.', true);
+      if (age !== null && age < 18 && !parent.value.trim()) return showMessage("Because you're under 18, please add your parent or guardian's email.", true);
+      save.disabled = true;
+      const { error } = await db.rpc('set_my_age_info', { birth: askBirthdate ? birth.value : null, parent: parent.value.trim() || null });
+      save.disabled = false;
+      if (error) return showMessage(error.message, true);
+      if (parent.value.trim() && (age === null || age < 18)) await MSG.askParents([parent.value]);
+      showMessage(parent.value.trim() && (age === null || age < 18) ? '✓ Saved. We emailed your parent or guardian to approve your account.' : '✓ Saved.');
+      const { data } = await db.auth.getSession();
+      if (data.session) showAccount(data.session.user);
+    });
+    return form;
+  }
+
+  // ── Points (teen accounts) ──
+  const actionNames = {
+    story_published: 'Story published', nomination_published: 'Nomination published', research_published: 'Research published',
+    volunteer_hours: 'Volunteer hours', activity: 'Teens in Action activity', challenge: 'Partner challenge',
+    featured: 'Featured article bonus', adjustment: 'Adjustment'
+  };
+  const statusNames = { pending: 'Waiting for approval', approved: 'Approved', rejected: 'Not approved' };
+
+  async function loadPoints(profile, status) {
+    const isTeen = profile && profile.role === 'teen';
+    field('pointsArea').hidden = !isTeen;
+    if (!isTeen) return;
+    const { data, error } = await db.from('points_entries')
+      .select('id, created_at, action, points, status, description, note, decided_at, hours')
+      .order('created_at', { ascending: false });
+    if (error) return console.error('Could not load points:', error);
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const approved = data.filter(e => e.status === 'approved');
+    field('monthPoints').textContent = approved.filter(e => new Date(e.decided_at) >= monthStart).reduce((n, e) => n + e.points, 0);
+    field('allPoints').textContent = profile.points;
+    field('badges').textContent = [50, 100, 250].filter(n => profile.points >= n).map(n => '🏅 ' + n + ' points').join('  ');
+    field('history').replaceChildren(...(data.length ? data.map(e => {
+      const li = make('li');
+      li.append(
+        make('span', 'history-what', (e.description || actionNames[e.action]) + (e.hours ? ' (' + e.hours + ' h)' : '')),
+        make('span', 'history-meta', new Date(e.created_at).toLocaleDateString() + ' · ' + statusNames[e.status] + (e.note ? ' · ' + e.note : '')),
+        make('span', 'history-points', e.status === 'approved' ? (e.points > 0 ? '+' : '') + e.points : '')
+      );
+      return li;
+    }) : [make('li', 'history-empty', 'No points yet. Share a story or log your good work to start earning.')]));
+    const reason = MSG.notReadyReason(status);
+    field('logLocked').textContent = reason || '';
+    field('logLocked').hidden = !reason;
+    field('logForm').hidden = !!reason;
+  }
+
+  function updateLogFields() {
+    const type = field('logType').value;
+    field('logHoursLabel').hidden = type !== 'volunteer_hours';
+    field('logHours').required = type === 'volunteer_hours';
+    field('photoReq').hidden = type !== 'activity';
+    field('logContactLabel').hidden = type === 'activity';
+  }
+  field('logType').addEventListener('change', updateLogFields);
+  updateLogFields();
+
+  field('logForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const logMsg = field('logMsg');
+    const say = (text, isError) => { logMsg.textContent = text; logMsg.className = 'form-msg ' + (isError ? 'error' : 'ok'); logMsg.hidden = false; };
+    const type = field('logType').value;
+    const file = field('logPhoto').files[0];
+    const contact = type === 'activity' ? '' : field('logContact').value.trim();
+    if (!file && !contact) return say(type === 'activity' ? 'Please add a photo of the activity.' : 'Please add a photo or an adult who can confirm it.', true);
+    const btn = e.target.querySelector('button');
+    btn.disabled = true;
+    try {
+      const { error } = await db.from('points_entries').insert({
+        action: type,
+        description: field('logWhat').value.trim(),
+        activity_date: field('logDate').value,
+        hours: type === 'volunteer_hours' ? Number(field('logHours').value) : null,
+        proof_path: file ? await MSG.uploadPhoto('story-photos', file) : null,
+        proof_contact: contact || null
+      });
+      if (error) throw error;
+      e.target.reset();
+      updateLogFields();
+      say('✓ Sent! An admin will review it, and the points will show up here once approved.');
+      const { data } = await db.auth.getSession();
+      if (data.session) showAccount(data.session.user);
+    } catch (err) {
+      console.error(err);
+      say('Sorry, that could not be sent' + (err && err.message ? ': ' + err.message : '.'), true);
+    }
+    btn.disabled = false;
+  });
+
+  // ── Group stories that may include you ──
+  async function loadGroupSpots() {
+    const { data, error } = await db.rpc('get_my_group_spots');
+    if (error) return console.error('Could not load group stories:', error);
+    field('groupArea').hidden = !data.length;
+    field('groupSpots').replaceChildren(...data.map(g => {
+      const li = make('li');
+      const act = (label, keep) => {
+        const b = make('button', 'btn-outline small', label);
+        b.type = 'button';
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          const { error: claimError } = await db.rpc('claim_group_spot', { member_id: g.member_id, keep });
+          if (claimError) { b.disabled = false; return showMessage(claimError.message, true); }
+          loadGroupSpots();
+        });
+        return b;
+      };
+      li.append(
+        make('span', 'history-what', g.member + ' in "' + g.group_name + '"' + (g.role ? ' (' + g.role + ')' : '')),
+        make('span', 'history-meta', g.linked ? 'Linked to your account' : g.claimed ? 'Waiting for an admin to confirm' : 'Is this you?'),
+        g.linked ? act('Remove me', false) : g.claimed ? act('Undo', false) : act("That's me", true)
+      );
+      return li;
+    }));
   }
 
   async function withButton(form, busyText, fn) {
@@ -193,24 +433,36 @@ const db = MSG.db;
     e.preventDefault();
     if (!db) return showMessage('Sign-ups are not configured yet.', true);
     withButton(signupForm, 'Creating account...', async () => {
+      const age = ageOf(field('birthdate').value);
+      const minor = age < 18;
+      const parentEmail = minor ? field('parentEmail').value.trim() : '';
+      if (age < 13) return showMessage('MSG Teens is for ages 13 and up.', true);
+      if (minor && parentEmail.toLowerCase() === field('email').value.trim().toLowerCase()) {
+        return showMessage("Your parent's email must be different from your own.", true);
+      }
       const { data, error } = await db.auth.signUp({
-        email: document.getElementById('email').value.trim(),
-        password: document.getElementById('password').value,
+        email: field('email').value.trim(),
+        password: field('password').value,
         options: {
           emailRedirectTo: window.location.origin + '/join.html',
           data: {
-            name: document.getElementById('name').value.trim(),
-            school: document.getElementById('school').value.trim(),
-            role: document.getElementById('role').value
+            name: field('name').value.trim(),
+            school: field('school').value.trim(),
+            role: field('role').value,
+            birthdate: field('birthdate').value,
+            parent_email: parentEmail || null
           }
         }
       });
       if (error) return showMessage(error.message, true);
+      if (minor) await MSG.askParents([parentEmail]);
       signupForm.reset();
+      updateAgeFields();
+      const parentNote = minor ? ' We also emailed your parent or guardian to approve your account.' : '';
       if (data.session) {
-        showMessage("✓ You're in! Welcome to MSG Teens.");
+        showMessage("✓ You're in! Welcome to MSG Teens." + parentNote);
       } else {
-        showMessage('✓ Almost done! Check your email for a link to confirm your account.');
+        showMessage('✓ Almost done! Check your email for a link to confirm your account.' + parentNote);
         showView('login');
       }
     });
@@ -230,6 +482,18 @@ const db = MSG.db;
     });
   });
 
+  // Under 18: ask for a parent's email. Under 13: say the site is 13+.
+  function updateAgeFields() {
+    const age = ageOf(field('birthdate').value);
+    const minor = age !== null && age >= 13 && age < 18;
+    field('parentEmail').hidden = !minor;
+    field('parentEmail').required = minor;
+    field('ageNote').hidden = age === null || age >= 18;
+    field('ageNote').textContent = age !== null && age < 13 ? 'Sorry, MSG Teens is for ages 13 and up.'
+      : "Because you're under 18, we'll email your parent or guardian to approve your account.";
+  }
+  field('birthdate').addEventListener('input', updateAgeFields);
+
   document.getElementById('logoutBtn').addEventListener('click', async () => {
     await db.auth.signOut();
     msg.hidden = true;
@@ -238,7 +502,10 @@ const db = MSG.db;
   if (nextPage) showView('login');
   MSG.onAuth(session => {
     if (session) showAccount(session.user);
-    else showView(nextPage ? 'login' : 'signup');
+    else {
+      field('myStuff').hidden = true;
+      showView(nextPage ? 'login' : 'signup');
+    }
   });
 </script>
 </body>

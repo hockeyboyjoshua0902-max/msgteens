@@ -84,6 +84,11 @@
       <a href="join.html?next=research.html" class="btn-primary">Log In / Sign Up</a>
     </div>
 
+    <div class="form-card story-card story-login" id="researchNotReady" hidden>
+      <p id="notReadyText"></p>
+      <a href="join.html" class="btn-primary">Go to my account</a>
+    </div>
+
     <div class="form-card story-card" id="researchCard" hidden>
       <form class="story-form" id="researchForm">
         <fieldset>
@@ -179,6 +184,7 @@
   const empty = field('researchEmpty');
   let currentUser = null;
   let isAdmin = false;
+  let currentStatus = null;
   let research = [];
   let photoUrls = {};
   let topic = 'All';
@@ -313,38 +319,37 @@
   MSG.onAuth(async session => {
     currentUser = session ? session.user : null;
     field('researchLogin').hidden = !!currentUser;
-    field('researchCard').hidden = !currentUser;
     isAdmin = false;
+    currentStatus = null;
+    let reason = null;
     if (currentUser) {
-      const [{ data: profile }, { data: admin }] = await Promise.all([
+      const [{ data: profile }, status] = await Promise.all([
         db.from('profiles').select('name, school').eq('id', currentUser.id).single(),
-        db.rpc('is_admin')
+        MSG.myStatus()
       ]);
-      isAdmin = !!admin;
+      currentStatus = status;
+      isAdmin = !!(status && status.is_admin);
+      reason = MSG.notReadyReason(status);
       // Pre-fill your name and school from your account.
       if (profile && profile.name && !field('researcherName').value) field('researcherName').value = profile.name;
       if (profile && profile.school && !field('researchSchool').value) field('researchSchool').value = profile.school;
     }
+    field('notReadyText').textContent = reason || '';
+    field('researchNotReady').hidden = !reason;
+    field('researchCard').hidden = !currentUser || !!reason;
   });
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!db || !currentUser) return showMessage('Please log in to add research.', true);
     const file = field('photoFile').files[0];
-    if (file && file.size > 5 * 1024 * 1024) return showMessage('That image is larger than 5 MB. Please choose a smaller one.', true);
 
     btn.disabled = true;
     btn.textContent = file ? 'Uploading image...' : 'Submitting...';
     msg.hidden = true;
     try {
-      let photoPath = null;
-      if (file) {
-        const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
-        photoPath = currentUser.id + '/' + crypto.randomUUID() + '.' + ext;
-        const { error } = await db.storage.from('research-photos').upload(photoPath, file, { contentType: file.type || undefined });
-        if (error) throw error;
-        btn.textContent = 'Submitting...';
-      }
+      const photoPath = file ? await MSG.uploadPhoto('research-photos', file) : null;
+      btn.textContent = 'Submitting...';
       const val = id => field(id).value.trim();
       const { error } = await db.from('research').insert({
         researcher_name: val('researcherName'),
@@ -367,9 +372,13 @@
       form.reset();
       field('researcherName').value = name;
       field('researchSchool').value = school;
-      if (isAdmin) {
+      const needsParent = currentStatus && currentStatus.minor;
+      if (needsParent) await MSG.askParents([currentStatus.parent_email]);
+      if (isAdmin && !needsParent) {
         showMessage('✓ Published! Your research is now live above.');
         loadResearch();
+      } else if (needsParent) {
+        showMessage("✓ Thank you! We emailed your parent or guardian to approve it. It will appear once they do and our team reviews it.");
       } else {
         showMessage('✓ Thank you! Your research was submitted and will appear once our team reviews it.');
       }

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parent Approvals — MSG Teens</title>
+<meta name="description" content="Parents and guardians approve their teen's MSG Teens account, stories and photos here.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- NAV (same on every page; generated together so they stay in sync) -->
+<nav>
+  <div class="nav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="14" cy="14" r="5" fill="#5B3FD4"/>
+          <circle cx="4" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="4" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <line x1="9" y1="11" x2="6" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="11" x2="22" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="9" y1="17" x2="6" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="17" x2="22" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+      <span class="nav-logo-text">MSG Teens</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="stories.html">Wall of Fame</a></li>
+      <li><a href="submit.html">Submit a Story</a></li>
+      <li><a href="research.html">Research</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="join.html" class="nav-cta">Join Now</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main>
+<header class="page-hero">
+  <div class="container">
+    <p class="eyebrow">For Parents &amp; Guardians</p>
+    <h1>Your teen's approvals</h1>
+    <p>Teens under 18 need a parent or guardian's OK before they join, and before any story, research or photo about them goes public.</p>
+  </div>
+</header>
+
+<section class="section alt">
+  <div class="container narrow">
+    <!-- Not logged in: we email a log-in link, which proves the email is yours -->
+    <div class="form-card" id="parentLogin" hidden>
+      <h2>Log in with your email</h2>
+      <p class="sub">Use the email address your teen gave us. We'll send you a link; open it to see what's waiting for you.</p>
+      <form class="signup-form" id="parentLoginForm">
+        <input type="email" id="parentEmail" placeholder="Your email address" required autocomplete="email" aria-label="Your email address">
+        <button type="submit">Email me a link →</button>
+      </form>
+      <p class="form-msg" id="loginMsg" hidden></p>
+    </div>
+
+    <div id="parentView" hidden>
+      <p class="field-note">Logged in as <strong id="parentWho"></strong>. <button type="button" class="link-button" id="parentLogout">Log out</button></p>
+      <p class="form-msg error" id="parentMsg" hidden></p>
+      <div id="requests"></div>
+      <p class="field-note">You can remove your teen's story or photo at any time with the buttons above; it comes down right away. Questions? Contact the MSG Teens team.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <strong>MSG Teens</strong>
+        Misunderstood. Just like MSG.<br>
+        Founded by Joshua Wright (Central Catholic) · Co&#8209;founder Annabelle Wright · Pittsburgh, PA
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="stories.html">Wall of Fame</a>
+        <a href="submit.html">Submit a Story</a>
+        <a href="research.html">Research</a>
+        <a href="about.html">About</a>
+        <a href="join.html">Join</a>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 MSG Teens. All rights reserved.</div>
+  </div>
+</footer>
+
+<!-- config.js is generated at build time from Vercel environment variables (scripts/build-config.js) -->
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+<script>
+  const db = MSG.db;
+  const make = MSG.make;
+  const field = id => document.getElementById(id);
+  const kinds = { account: 'Account', story: 'Story', research: 'Research' };
+  const decisions = { pending: 'Waiting for you', approved: 'Approved', declined: 'Declined', withdrawn: 'Removed' };
+
+  field('parentLoginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = field('loginMsg');
+    const btn = e.target.querySelector('button');
+    btn.disabled = true;
+    const sent = db && await MSG.askParents([field('parentEmail').value]);
+    btn.disabled = false;
+    msg.className = 'form-msg ' + (sent ? 'ok' : 'error');
+    msg.textContent = sent ? '✓ Check your email for a link from MSG Teens.' : 'Could not send the email. Please try again in a minute.';
+    msg.hidden = false;
+  });
+  field('parentLogout').addEventListener('click', () => db.auth.signOut());
+
+  function say(text) {
+    field('parentMsg').textContent = text;
+    field('parentMsg').hidden = !text;
+  }
+
+  async function decide(id, decision, photo, button) {
+    button.disabled = true;
+    const { error } = await db.rpc('parent_decide', { consent_id: id, new_decision: decision, photo });
+    if (error) { button.disabled = false; return say(error.message); }
+    say('');
+    loadRequests();
+  }
+
+  function requestCard(r, photoUrl) {
+    const card = make('article', 'form-card request');
+    const head = make('p', 'request-head');
+    head.append(make('span', 'request-kind', kinds[r.item_type]), make('span', 'request-state ' + r.decision, decisions[r.decision]));
+    card.append(head, make('h3', null, r.title), make('p', 'request-teen', 'About: ' + r.teen));
+    if (r.item_type === 'account') {
+      card.appendChild(make('p', null, 'Your teen asked to join MSG Teens, where teens share stories of doing good. Their age and email are never shown publicly. Until you approve, they can read, like and comment, but not post or earn points.'));
+    } else if (r.detail) {
+      card.appendChild(make('p', 'request-detail', r.detail));
+    }
+    const buttons = make('div', 'account-actions');
+    const button = (label, cls, onClick) => {
+      const b = make('button', cls, label);
+      b.type = 'button';
+      b.addEventListener('click', () => onClick(b));
+      buttons.appendChild(b);
+    };
+    let photoBox = null;
+    if (r.photo_path && r.item_type !== 'account') {
+      if (photoUrl) {
+        const img = make('img', 'request-photo');
+        img.src = photoUrl;
+        img.alt = 'Photo submitted with this ' + kinds[r.item_type].toLowerCase();
+        card.appendChild(img);
+      }
+      const label = make('label', 'choice');
+      photoBox = make('input');
+      photoBox.type = 'checkbox';
+      photoBox.checked = r.photo_ok !== false;
+      label.append(photoBox, ' OK to use this photo');
+      if (r.decision === 'pending') card.appendChild(label);
+    }
+    if (r.decision === 'pending' || r.decision === 'declined') {
+      button('Approve', 'btn-primary', b => decide(r.id, 'approved', photoBox ? photoBox.checked : null, b));
+      if (r.decision === 'pending') button('Decline', 'btn-outline', b => decide(r.id, 'declined', null, b));
+    } else if (r.decision === 'approved' && r.item_type !== 'account') {
+      if (r.photo_path && r.photo_ok) button('Remove the photo only', 'btn-outline', b => decide(r.id, 'approved', false, b));
+      button("Remove my teen's " + kinds[r.item_type].toLowerCase(), 'btn-outline danger', b => {
+        if (confirm('Take this down now? It will be removed from the site right away.')) decide(r.id, 'withdrawn', null, b);
+      });
+    } else if (r.decision === 'approved') {
+      button('Withdraw my approval', 'btn-outline danger', b => {
+        if (confirm("Withdraw your approval? Your teen won't be able to post or earn points.")) decide(r.id, 'withdrawn', null, b);
+      });
+    }
+    card.appendChild(buttons);
+    return card;
+  }
+
+  async function loadRequests() {
+    const { data, error } = await db.rpc('get_parent_requests');
+    const list = field('requests');
+    if (error) { console.error(error); return say("Your approvals couldn't load. Please try again."); }
+    if (!data.length) {
+      list.replaceChildren(make('p', 'form-card', "There's nothing for this email yet. If your teen just signed up or submitted something, make sure they entered this exact address."));
+      return;
+    }
+    // Short-lived private links so you can see the photo you're asked about.
+    const urls = {};
+    for (const bucket of ['story-photos', 'research-photos']) {
+      const paths = data.filter(r => r.photo_bucket === bucket).map(r => r.photo_path);
+      if (!paths.length) continue;
+      const { data: signed } = await db.storage.from(bucket).createSignedUrls(paths, 3600);
+      (signed || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
+    }
+    list.replaceChildren(...data.map(r => requestCard(r, urls[r.photo_path])));
+  }
+
+  MSG.onAuth(session => {
+    field('parentLogin').hidden = !!session;
+    field('parentView').hidden = !session;
+    if (!session) return;
+    field('parentWho').textContent = session.user.email;
+    loadRequests();
+  });
+  if (!db) field('parentLogin').hidden = false;
+</script>
+</body>
+</html>

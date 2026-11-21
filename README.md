@@ -11,6 +11,8 @@ All pages live in `public/` and share `styles.css` (look) and `app.js`
 | Wall of Fame (approved stories, featured article, gallery) | `stories.html` |
 | Submit a Story | `submit.html` |
 | Research (published research + "Add Research" form) | `research.html` |
+| How Points Work | `points.html` |
+| Parent approvals (parents approve their teen's account, stories, photos) | `parent.html` |
 | About (our story, founders) | `about.html` |
 | Join (sign up / log in / my account) | `join.html` |
 | Admin panel | `admin.html` |
@@ -79,7 +81,8 @@ update public.profiles set is_admin = true where email = 'you@example.com';
   to the public.
 - After changing `supabase/schema.sql`, run the whole file again in the SQL
   Editor; it's safe to re-run and upgrades existing tables.
-- Award points: Table Editor → `profiles` → edit `points`.
+- Award points: in the admin panel (Points tab, or the Members tab total).
+  Don't edit `profiles.points` directly; it's added up from the points history.
 
 ### Research page
 `research.html` lists published research and has an "Add Research" form
@@ -91,6 +94,51 @@ update public.profiles set is_admin = true where email = 'you@example.com';
   panel's **Research** tab.
 - To create the table, run the whole `supabase/schema.sql` again in the SQL
   Editor (safe to re-run).
+
+### Parent consent (ages 13+, parents approve under-18s)
+- Sign-up asks for a birthdate (kept private). Under 13 can't join. Teens
+  13 to 17 give a parent or guardian's email.
+- A parent approves the teen's **account**, then each **story or research**
+  about them, and separately **"OK to use this photo?"**. One "no" to a photo
+  keeps it private; the story can still be published without it.
+- Parents approve on `parent.html`. The site emails them a log-in link using
+  Supabase's own log-in email, so there's no extra email service. That link
+  proves the email is theirs, and the page lists everything waiting for them.
+  They can also take a story or photo down there at any time.
+- Until a parent approves the account, a teen can read, like and comment but
+  can't submit or earn points. Their account page shows "Waiting for parent
+  approval" with Resend and Change email.
+- The database refuses to publish anything a parent hasn't approved yet. The
+  admin panel shows "Waiting for parent" and each parent's decision and date
+  (these are the consent records).
+- **Setup:** in Supabase → Authentication → URL Configuration, add
+  `https://<your-site>/parent.html` (or `https://<your-site>/**`) under
+  Redirect URLs. Edit the wording of the **Magic Link** and **Confirm signup**
+  emails (Authentication → Emails) so parents know it's from MSG Teens. Set up
+  custom SMTP (Authentication → Emails → SMTP), because Supabase's built-in
+  email only sends a few emails an hour and only to your own team.
+
+### Group stories
+"Submit a Story" has a third option: a group of 2 to 15 teens. Each member's
+first name and last initial (and role) are shown; age, school and parent
+email stay private. Each member under 18 needs their parent's approval. On
+the Wall of Fame, group stories have a "Group project" label and a Groups
+filter. A member with an account can say "That's me" on their account page;
+an admin confirms it in the story's member list, and they get the points.
+
+### Points
+- Every point is a row in `points_entries`, the history on each teen's
+  account page. The all-time total (`profiles.points`) and the monthly home
+  page leaderboard are added up from the approved rows.
+- **Point values live in one place:** Table Editor → `point_rules`
+  (including the monthly volunteer-hours limit). The How Points Work page
+  reads the same table.
+- Published stories and research award points automatically, and take them
+  back if they're unpublished. Teens log volunteer hours, Teens in Action
+  activities and partner challenges on their account page. Admins approve,
+  reject (with a reason) or remove those in the admin panel's **Points** tab,
+  where they can also award featured or challenge points.
+- Only Teen accounts earn points. There are no points for likes or comments.
 
 ### Likes & comments
 Every story card (home page and Wall of Fame), every research entry

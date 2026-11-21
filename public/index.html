@@ -99,32 +99,11 @@
     </div>
     <div class="leaderboard">
       <h3>🏆 Leaderboard</h3>
-      <p class="leaderboard-month">May 2026 · Resets monthly</p>
-      <div class="leaderboard-entry">
-        <div class="rank gold">1</div>
-        <div class="entry-info"><div class="entry-name">Aaliyah M.</div><div class="entry-action">Led a food drive</div></div>
-        <div class="entry-pts">47 pts</div>
-      </div>
-      <div class="leaderboard-entry">
-        <div class="rank silver">2</div>
-        <div class="entry-info"><div class="entry-name">Marcus T.</div><div class="entry-action">Tutored 3 students</div></div>
-        <div class="entry-pts">38 pts</div>
-      </div>
-      <div class="leaderboard-entry">
-        <div class="rank bronze">3</div>
-        <div class="entry-info"><div class="entry-name">Sofia R.</div><div class="entry-action">Community mural</div></div>
-        <div class="entry-pts">31 pts</div>
-      </div>
-      <div class="leaderboard-entry">
-        <div class="rank">4</div>
-        <div class="entry-info"><div class="entry-name">Darius W.</div><div class="entry-action">Helped elderly neighbor</div></div>
-        <div class="entry-pts">24 pts</div>
-      </div>
-      <div class="leaderboard-entry">
-        <div class="rank">5</div>
-        <div class="entry-info"><div class="entry-name">Priya K.</div><div class="entry-action">Organized cleanup</div></div>
-        <div class="entry-pts">19 pts</div>
-      </div>
+      <p class="leaderboard-month" id="leaderMonth">Resets on the 1st of each month</p>
+      <!-- Filled from members' approved points (get_leaderboard in schema.sql) -->
+      <div id="leaderRows"></div>
+      <p class="leaderboard-empty" id="leaderEmpty" hidden>No points yet this month. Be the first!</p>
+      <a class="leaderboard-link" href="points.html">How points work →</a>
     </div>
   </div>
 </section>
@@ -182,6 +161,25 @@
   if (moved[location.hash]) location.replace(moved[location.hash]);
 
   MSG.loadStories({ grid: document.getElementById('tsGrid'), section: document.getElementById('latest'), limit: 3 });
+
+  // ── Leaderboard: this month's top 5 teens ──
+  (async () => {
+    const rows = document.getElementById('leaderRows');
+    document.getElementById('leaderMonth').textContent =
+      new Date().toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + ' · Resets monthly';
+    const { data, error } = MSG.db ? await MSG.db.rpc('get_leaderboard') : { data: [] };
+    if (error) console.error('Could not load the leaderboard:', error);
+    const leaders = data || [];
+    const medals = ['gold', 'silver', 'bronze'];
+    rows.replaceChildren(...leaders.map((l, i) => {
+      const row = MSG.make('div', 'leaderboard-entry');
+      const info = MSG.make('div', 'entry-info');
+      info.append(MSG.make('div', 'entry-name', l.name), MSG.make('div', 'entry-action', l.did || ''));
+      row.append(MSG.make('div', 'rank ' + (medals[i] || ''), String(i + 1)), info, MSG.make('div', 'entry-pts', l.points + ' pts'));
+      return row;
+    }));
+    document.getElementById('leaderEmpty').hidden = leaders.length > 0;
+  })();
 </script>
 </body>
 </html>

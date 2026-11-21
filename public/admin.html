@@ -80,7 +80,16 @@
   a.badge { text-decoration: none; }
   .badge.pending { background: #fff3e0; color: var(--amber); }
   .badge.approved { background: #e6f4ea; color: var(--green); }
-  .badge.rejected { background: #fdecea; color: var(--red); }
+  .badge.rejected, .badge.removed, .badge.declined, .badge.withdrawn { background: #fdecea; color: var(--red); }
+  .badge.waiting { background: #fff3e0; color: var(--amber); }
+  .consents, .members { margin: 14px 0; padding: 12px 14px; border-radius: 12px; background: var(--blue-pale); font-size: 14px; }
+  .consents h4, .members h4 { margin-top: 0 !important; }
+  .consents li, .members li { list-style: none; padding: 4px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .points-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .points-form select, .points-form input { padding: 8px 12px; }
+  td.proof img { width: 90px; border-radius: 8px; display: block; }
+  #pointsTab .card { margin-bottom: 16px; }
+  #pointsTab h3 { margin-bottom: 8px; }
   .meta { font-size: 14px; color: #555; margin-bottom: 14px; }
   .story h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--blue); margin: 14px 0 4px; }
   .story p.text { white-space: pre-wrap; line-height: 1.6; }
@@ -147,6 +156,7 @@
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="stories" aria-selected="true">Stories</button>
       <button class="tab" role="tab" data-tab="research" aria-selected="false">Research <span id="researchPendingCount"></span></button>
+      <button class="tab" role="tab" data-tab="points" aria-selected="false">Points <span id="pointsPendingCount"></span></button>
       <button class="tab" role="tab" data-tab="members" aria-selected="false">Members</button>
     </div>
 
@@ -155,6 +165,7 @@
         <button class="chip" data-status="pending" aria-pressed="true">Pending</button>
         <button class="chip" data-status="approved" aria-pressed="false">Approved</button>
         <button class="chip" data-status="rejected" aria-pressed="false">Rejected</button>
+        <button class="chip" data-status="removed" aria-pressed="false">Removed</button>
         <button class="chip" data-status="all" aria-pressed="false">All</button>
       </div>
       <div id="storyList"></div>
@@ -165,9 +176,46 @@
         <button class="chip" data-status="pending" aria-pressed="true">Pending</button>
         <button class="chip" data-status="approved" aria-pressed="false">Approved</button>
         <button class="chip" data-status="rejected" aria-pressed="false">Rejected</button>
+        <button class="chip" data-status="removed" aria-pressed="false">Removed</button>
         <button class="chip" data-status="all" aria-pressed="false">All</button>
       </div>
       <div id="researchList"></div>
+    </section>
+
+    <section id="pointsTab" hidden>
+      <div class="card">
+        <h3>Points waiting for approval</h3>
+        <p class="meta">Approve uses the value in point_rules (volunteer hours stop at the monthly limit), or type your own number. Rejecting asks for a reason the teen will see.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Teen</th><th>What they did</th><th>Proof</th><th>Points</th><th></th></tr></thead>
+            <tbody id="pointsQueue"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Award points</h3>
+        <form class="points-form" id="awardForm">
+          <select id="awardMember" required aria-label="Teen"></select>
+          <select id="awardKind" aria-label="Kind">
+            <option value="featured">Featured article bonus</option>
+            <option value="challenge">Partner challenge</option>
+            <option value="adjustment">Adjustment (use a negative number to remove)</option>
+          </select>
+          <input type="number" id="awardPoints" step="1" placeholder="Points (blank = rule value)" aria-label="Points">
+          <input type="text" id="awardNote" maxlength="300" placeholder="What it's for" aria-label="What it's for">
+          <button type="submit" class="btn small">Award</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Recently approved points</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Teen</th><th>What</th><th>Points</th><th>Approved</th><th></th></tr></thead>
+            <tbody id="pointsApproved"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <section id="membersTab" hidden>
@@ -177,7 +225,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Email</th><th>School</th><th>Role</th><th>Joined</th><th>Points</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>School</th><th>Role</th><th>Age / parent</th><th>Joined</th><th>Points</th></tr></thead>
             <tbody id="memberRows"></tbody>
           </table>
         </div>
@@ -200,6 +248,9 @@
   let storyFilter = 'pending';
   let research = [];
   let researchFilter = 'pending';
+  let consents = [];
+  let storyMembers = [];
+  let points = [];
 
   // Build elements with textContent only: stories are visitor-written, so never use innerHTML.
   function el(tag, props, children) {
@@ -229,12 +280,15 @@
   // ── Data ──
   async function loadAll() {
     showError('adminMsg', '');
-    const [storyRes, memberRes, researchRes] = await Promise.all([
+    const [storyRes, memberRes, researchRes, consentRes, storyMemberRes, pointsRes] = await Promise.all([
       db.from('stories').select('*, submitter:profiles(name, email)').order('created_at', { ascending: false }),
-      db.from('profiles').select('id, name, email, school, role, points, is_admin, created_at').order('created_at', { ascending: false }),
-      db.from('research').select('*, submitter:profiles(name, email)').order('created_at', { ascending: false })
+      db.from('profiles').select('id, name, email, school, role, points, is_admin, created_at, birthdate, parent_email').order('created_at', { ascending: false }),
+      db.from('research').select('*, submitter:profiles(name, email)').order('created_at', { ascending: false }),
+      db.from('consents').select('*').order('created_at'),
+      db.from('story_members').select('*').order('id'),
+      db.from('points_entries').select('*, member:profiles(name, email)').order('created_at', { ascending: false }).limit(500)
     ]);
-    const loadError = storyRes.error || memberRes.error || researchRes.error;
+    const loadError = storyRes.error || memberRes.error || researchRes.error || consentRes.error || storyMemberRes.error || pointsRes.error;
     if (loadError) {
       console.error(loadError);
       return showError('adminMsg', 'Could not load data: ' + loadError.message);
@@ -242,6 +296,18 @@
     stories = storyRes.data;
     members = memberRes.data;
     research = researchRes.data;
+    consents = consentRes.data;
+    storyMembers = storyMemberRes.data;
+    points = pointsRes.data;
+
+    // Proof photos for logged good work live in the story-photos bucket.
+    const proofPaths = points.map(e => e.proof_path).filter(Boolean);
+    if (proofPaths.length) {
+      const { data, error } = await db.storage.from('story-photos').createSignedUrls(proofPaths, 3600);
+      if (error) console.error(error);
+      const urls = Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
+      points.forEach(e => { e.proofUrl = urls[e.proof_path] || null; });
+    }
 
     const researchPaths = research.map(r => r.photo_path).filter(Boolean);
     if (researchPaths.length) {
@@ -263,6 +329,7 @@
     renderStories();
     renderResearch();
     renderMembers();
+    renderPoints();
   }
 
   function renderStats() {
@@ -273,6 +340,55 @@
     $('statRejected').textContent = count('rejected');
     const researchPending = research.filter(r => r.status === 'pending').length;
     $('researchPendingCount').textContent = researchPending ? '(' + researchPending + ')' : '';
+    const pointsPending = points.filter(e => e.status === 'pending').length;
+    $('pointsPendingCount').textContent = pointsPending ? '(' + pointsPending + ')' : '';
+  }
+
+  // ── Parent consent records (shared by story and research cards) ──
+  const decisionNames = { pending: 'Waiting', approved: 'Approved', declined: 'Declined', withdrawn: 'Withdrawn' };
+  const consentsFor = (kind, id) => consents.filter(c => c.item_type === kind && c.item_id === id);
+  const waitingOnParent = (kind, id) => consentsFor(kind, id).some(c => c.decision !== 'approved');
+
+  function consentBlock(kind, id, hasPhoto) {
+    const rows = consentsFor(kind, id);
+    if (!rows.length) return null;
+    return el('div', { class: 'consents' }, [
+      el('h4', { text: 'Parent approvals' }),
+      el('ul', {}, rows.map(c => {
+        const member = c.member_id ? storyMembers.find(m => m.id === c.member_id) : null;
+        return el('li', {}, [
+          el('span', { class: 'badge ' + (c.decision === 'approved' ? 'approved' : c.decision === 'pending' ? 'waiting' : c.decision), text: decisionNames[c.decision] }),
+          el('span', { text: (member ? member.first_name + ' ' + member.last_initial + '.: ' : '') + c.parent_email
+            + (hasPhoto && c.decision === 'approved' ? (c.photo_ok ? ' · photo OK' : ' · photo NOT OK') : '')
+            + (c.decided_at ? ' · ' + new Date(c.decided_at).toLocaleString() : ' · asked ' + formatDate(c.created_at)) })
+        ]);
+      }))
+    ]);
+  }
+
+  // Group members: details only admins see, plus account claims to confirm.
+  function memberBlock(story) {
+    const rows = storyMembers.filter(m => m.story_id === story.id);
+    const nameOf = id => { const m = members.find(x => x.id === id); return m ? m.name + ' (' + m.email + ')' : 'an account'; };
+    const act = (label, cls, m, action) => el('button', { class: 'btn small ' + cls, text: label, onclick: async e => {
+      if (action === 'remove' && !confirm('Remove ' + m.first_name + ' from this group story?')) return;
+      e.target.disabled = true;
+      const { error } = await db.rpc('admin_set_member', { member_id: m.id, action });
+      if (error) { e.target.disabled = false; return showError('adminMsg', 'Could not update the member: ' + error.message); }
+      loadAll();
+    } });
+    return el('div', { class: 'members' }, [
+      el('h4', { text: 'Group members (' + rows.length + ')' }),
+      el('ul', {}, rows.map(m => el('li', {}, [
+        el('strong', { text: m.first_name + ' ' + m.last_initial + '.' }),
+        el('span', { text: ['Age ' + m.age, m.grade_level ? m.grade_level + ' grade' : null, m.school, m.role].filter(Boolean).join(' · ') }),
+        m.user_id ? el('span', { class: 'badge approved', text: 'Account: ' + nameOf(m.user_id) }) : null,
+        m.claim_user_id ? el('span', { class: 'badge waiting', text: 'Claimed by ' + nameOf(m.claim_user_id) }) : null,
+        m.claim_user_id ? act('Confirm', 'approve', m, 'confirm') : null,
+        m.claim_user_id ? act('Not them', 'ghost', m, 'reject') : null,
+        act('Remove', 'ghost', m, 'remove')
+      ])))
+    ]);
   }
 
   // ── Stories ──
@@ -289,6 +405,8 @@
 
   function storyCard(s) {
     const isSelf = s.submission_type === 'self';
+    const isGroup = s.submission_type === 'group';
+    const waiting = waitingOnParent('story', s.id);
     const details = [
       s.teen_age ? 'Age ' + s.teen_age : null,
       s.grade_level ? s.grade_level + ' grade' : null,
@@ -298,7 +416,11 @@
     const submitter = s.submitter ? (s.submitter.name + (s.submitter.email ? ' (' + s.submitter.email + ')' : '')) : 'Unknown';
 
     const actions = el('div', { class: 'actions' });
-    if (s.status !== 'approved') actions.appendChild(el('button', { class: 'btn approve small', text: 'Approve', onclick: e => setStatus(s, 'approved', e.target) }));
+    if (s.status !== 'approved') {
+      const approve = el('button', { class: 'btn approve small', text: 'Approve', onclick: e => setStatus(s, 'approved', e.target) });
+      if (waiting) { approve.disabled = true; approve.title = 'A parent still needs to approve this story.'; }
+      actions.appendChild(approve);
+    }
     if (s.status !== 'rejected') actions.appendChild(el('button', { class: 'btn reject small', text: 'Reject', onclick: e => setStatus(s, 'rejected', e.target) }));
     if (s.status !== 'pending') actions.appendChild(el('button', { class: 'btn ghost small', text: 'Move to pending', onclick: e => setStatus(s, 'pending', e.target) }));
 
@@ -310,16 +432,19 @@
       el('div', {}, [
         el('div', { class: 'story-head' }, [
           el('span', { class: 'badge ' + s.status, text: s.status[0].toUpperCase() + s.status.slice(1) }),
-          el('span', { class: 'badge', text: isSelf ? 'Own story' : 'Nomination' }),
+          el('span', { class: 'badge', text: isGroup ? 'Group project' : isSelf ? 'Own story' : 'Nomination' }),
+          waiting ? el('span', { class: 'badge waiting', text: 'Waiting for parent' }) : null,
           s.status === 'approved' ? el('a', { class: 'badge approved', href: '/stories.html', target: '_blank', rel: 'noopener', text: 'Live on Wall of Fame ↗' }) : null
         ]),
         el('h3', { text: s.teen_name || '(no name)' }),
         el('p', { class: 'meta', text: details }),
-        el('h4', { text: isSelf ? 'What happened' : 'What the teen did' }),
+        isGroup ? memberBlock(s) : null,
+        el('h4', { text: isGroup ? 'What the group did' : isSelf ? 'What happened' : 'What the teen did' }),
         el('p', { class: 'text', text: s.body || '' }),
         el('h4', { text: 'Why it matters' }),
         el('p', { class: 'text', text: s.why_important || '' }),
         el('p', { class: 'meta', text: 'Submitted ' + formatDate(s.created_at) + ' by ' + submitter + (s.permission ? ' · Permission given ✓' : ' · No permission') }),
+        consentBlock('story', s.id, !!s.photo_path),
         actions
       ]),
       el('div', { class: 'story-side' }, [
@@ -358,7 +483,12 @@
     const submitter = r.submitter ? (r.submitter.name + (r.submitter.email ? ' (' + r.submitter.email + ')' : '')) : 'Unknown';
 
     const actions = el('div', { class: 'actions' });
-    if (r.status !== 'approved') actions.appendChild(el('button', { class: 'btn approve small', text: 'Approve', onclick: e => setResearchStatus(r, 'approved', e.target) }));
+    const waiting = waitingOnParent('research', r.id);
+    if (r.status !== 'approved') {
+      const approve = el('button', { class: 'btn approve small', text: 'Approve', onclick: e => setResearchStatus(r, 'approved', e.target) });
+      if (waiting) { approve.disabled = true; approve.title = 'A parent still needs to approve this research.'; }
+      actions.appendChild(approve);
+    }
     if (r.status !== 'rejected') actions.appendChild(el('button', { class: 'btn reject small', text: 'Reject', onclick: e => setResearchStatus(r, 'rejected', e.target) }));
     if (r.status !== 'pending') actions.appendChild(el('button', { class: 'btn ghost small', text: 'Move to pending', onclick: e => setResearchStatus(r, 'pending', e.target) }));
 
@@ -372,6 +502,7 @@
         el('div', { class: 'story-head' }, [
           el('span', { class: 'badge ' + r.status, text: r.status[0].toUpperCase() + r.status.slice(1) }),
           el('span', { class: 'badge', text: r.topic }),
+          waiting ? el('span', { class: 'badge waiting', text: 'Waiting for parent' }) : null,
           r.status === 'approved' ? el('a', { class: 'badge approved', href: '/research.html', target: '_blank', rel: 'noopener', text: 'Live on Research page ↗' }) : null
         ]),
         el('h3', { text: r.title }),
@@ -382,6 +513,7 @@
         ...section('Why it matters', r.why_important),
         ...section('Sources', r.sources),
         el('p', { class: 'meta', text: 'Submitted ' + formatDate(r.created_at) + ' by ' + submitter }),
+        consentBlock('research', r.id, !!r.photo_path),
         actions
       ]),
       el('div', { class: 'story-side' }, [
@@ -410,7 +542,7 @@
     rows.replaceChildren();
     const shown = members.filter(m => !q || [m.name, m.email, m.school].some(v => v && v.toLowerCase().includes(q)));
     if (!shown.length) {
-      rows.appendChild(el('tr', {}, [el('td', { class: 'empty', colspan: '6', text: q ? 'No members match your search.' : 'No members yet.' })]));
+      rows.appendChild(el('tr', {}, [el('td', { class: 'empty', colspan: '7', text: q ? 'No members match your search.' : 'No members yet.' })]));
       return;
     }
     shown.forEach(m => {
@@ -423,11 +555,103 @@
         el('td', { text: m.email || '' }),
         el('td', { text: m.school || '' }),
         el('td', { text: roleNames[m.role] || '' }),
+        el('td', { text: ageAndParent(m) }),
         el('td', { text: formatDate(m.created_at) }),
         el('td', { class: 'points' }, [input, save])
       ]));
     });
   }
+
+  function ageAndParent(m) {
+    if (!m.birthdate) return 'No birthdate yet';
+    const age = Math.floor((Date.now() - new Date(m.birthdate + 'T00:00')) / (365.25 * 864e5));
+    if (age >= 18) return age;
+    const c = consents.filter(x => x.item_type === 'account' && x.teen_id === m.id).pop();
+    return age + ' · parent ' + (c ? decisionNames[c.decision].toLowerCase() : 'not asked') + (m.parent_email ? ' (' + m.parent_email + ')' : '');
+  }
+
+  // ── Points ──
+  const actionNames = {
+    story_published: 'Story published', nomination_published: 'Nomination published', research_published: 'Research published',
+    volunteer_hours: 'Volunteer hours', activity: 'Teens in Action activity', challenge: 'Partner challenge',
+    featured: 'Featured article bonus', adjustment: 'Adjustment'
+  };
+  const who = e => e.member ? e.member.name : 'Unknown';
+
+  function renderPoints() {
+    const queue = $('pointsQueue');
+    const pending = points.filter(e => e.status === 'pending');
+    queue.replaceChildren(...(pending.length ? pending.map(e => {
+      const amount = el('input', { type: 'number', step: '1', placeholder: 'rule', 'aria-label': 'Points' });
+      amount.style.width = '80px';
+      const decide = (approve, button) => async () => {
+        const why = approve ? null : prompt('Why is this not approved? (the teen sees this)');
+        if (!approve && why === null) return;
+        button.disabled = true;
+        const { error } = await db.rpc('admin_decide_points', {
+          entry_id: e.id, approve, amount: approve && amount.value !== '' ? Number(amount.value) : null, why
+        });
+        if (error) { button.disabled = false; return showError('adminMsg', 'Could not update points: ' + error.message); }
+        loadAll();
+      };
+      const approveBtn = el('button', { class: 'btn approve small', text: 'Approve' });
+      const rejectBtn = el('button', { class: 'btn reject small', text: 'Reject' });
+      approveBtn.addEventListener('click', decide(true, approveBtn));
+      rejectBtn.addEventListener('click', decide(false, rejectBtn));
+      return el('tr', {}, [
+        el('td', { text: who(e) }),
+        el('td', { text: actionNames[e.action] + ': ' + (e.description || '') + (e.hours ? ' (' + e.hours + ' h)' : '') + (e.activity_date ? ' · ' + formatDate(e.activity_date + 'T00:00') : '') }),
+        el('td', { class: 'proof' }, [
+          e.proofUrl ? el('a', { href: e.proofUrl, target: '_blank', rel: 'noopener' }, [el('img', { src: e.proofUrl, alt: 'Proof photo' })]) : null,
+          e.proof_contact ? el('span', { text: e.proof_contact }) : null
+        ]),
+        el('td', {}, [amount]),
+        el('td', {}, [el('div', { class: 'actions' }, [approveBtn, rejectBtn])])
+      ]);
+    }) : [el('tr', {}, [el('td', { class: 'empty', colspan: '5', text: 'Nothing waiting. 🎉' })])]));
+
+    const approved = points.filter(e => e.status === 'approved').slice(0, 50);
+    $('pointsApproved').replaceChildren(...approved.map(e => {
+      const remove = el('button', { class: 'btn ghost small', text: 'Remove points' });
+      remove.addEventListener('click', async () => {
+        const why = prompt('Why are these points being removed? (the teen sees this)');
+        if (why === null) return;
+        remove.disabled = true;
+        const { error } = await db.rpc('admin_decide_points', { entry_id: e.id, approve: false, amount: null, why });
+        if (error) { remove.disabled = false; return showError('adminMsg', 'Could not remove points: ' + error.message); }
+        loadAll();
+      });
+      return el('tr', {}, [
+        el('td', { text: who(e) }),
+        el('td', { text: e.description || actionNames[e.action] }),
+        el('td', { text: String(e.points) }),
+        el('td', { text: e.decided_at ? formatDate(e.decided_at) : '' }),
+        el('td', {}, [remove])
+      ]);
+    }));
+
+    const teens = members.filter(m => m.role === 'teen');
+    const pick = $('awardMember');
+    const chosen = pick.value;
+    pick.replaceChildren(el('option', { value: '', text: 'Choose a teen…' }), ...teens.map(m => el('option', { value: m.id, text: m.name + (m.school ? ' · ' + m.school : '') })));
+    pick.value = chosen;
+  }
+
+  $('awardForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button');
+    btn.disabled = true;
+    const { error } = await db.rpc('admin_award_points', {
+      member_id: $('awardMember').value,
+      kind: $('awardKind').value,
+      amount: $('awardPoints').value === '' ? null : Number($('awardPoints').value),
+      why: $('awardNote').value.trim() || null
+    });
+    btn.disabled = false;
+    if (error) return showError('adminMsg', 'Could not award points: ' + error.message);
+    e.target.reset();
+    loadAll();
+  });
 
   async function savePoints(member, input, button) {
     const points = Number(input.value);
@@ -451,6 +675,7 @@
     document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
     $('storiesTab').hidden = tab.dataset.tab !== 'stories';
     $('researchTab').hidden = tab.dataset.tab !== 'research';
+    $('pointsTab').hidden = tab.dataset.tab !== 'points';
     $('membersTab').hidden = tab.dataset.tab !== 'members';
   }));
 

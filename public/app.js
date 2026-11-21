@@ -95,8 +95,11 @@
       (signed || []).forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
     }
 
+    const tags = { self: 'In their own words', nominee: 'Nominated', group: 'Group project' };
     grid.replaceChildren(...stories.map((s, i) => {
+      const group = s.submission_type === 'group';
       const card = make('article', 'ts-card is-new');
+      card.dataset.type = s.submission_type;
       card.style.animationDelay = Math.min(i, 5) * 70 + 'ms';
       if (urls[s.photo_path]) {
         const img = make('img', 'ts-photo');
@@ -107,11 +110,15 @@
         card.appendChild(img);
       }
       const body = make('div', 'ts-body');
+      // A group card names its members: "Aaliyah M., Jordan T., Sam R. + 4 more".
+      const names = (s.members || []).map(m => m.name);
+      const who = names.length > 3 ? names.slice(0, 3).join(', ') + ' + ' + (names.length - 3) + ' more' : names.join(', ');
       body.append(
-        make('p', 'ts-tag', s.submission_type === 'self' ? 'In their own words' : 'Nominated'),
+        make('p', 'ts-tag', tags[s.submission_type] || ''),
         make('h3', 'ts-name', s.teen_name),
+        group ? make('p', 'ts-members', who) : '',
         make('p', 'ts-meta', [s.grade_level && s.grade_level !== 'Other' ? s.grade_level + ' grade' : null, s.school, s.city_state].filter(Boolean).join(' · ')),
-        make('p', 'ts-label', s.submission_type === 'self' ? 'What happened' : 'What they did'),
+        make('p', 'ts-label', group ? 'What the group did' : s.submission_type === 'self' ? 'What happened' : 'What they did'),
         make('p', 'ts-text', s.body),
         make('p', 'ts-label', 'Why it matters'),
         make('p', 'ts-text', s.why_important)
@@ -305,13 +312,57 @@
     bars.forEach(b => { if (!b.root.querySelector('.react-comments').hidden) b.renderComments(); });
   });
 
+  // ── Helpers for the forms ──
+  // Uploads a photo into your own folder of a private bucket; returns its path.
+  async function uploadPhoto(bucket, file) {
+    if (file.size > 5 * 1024 * 1024) throw new Error('That photo is larger than 5 MB. Please choose a smaller one.');
+    const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
+    const path = current.user.id + '/' + crypto.randomUUID() + '.' + ext;
+    const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type || undefined });
+    if (error) throw error;
+    return path;
+  }
+
+  // Your account's set-up: birthdate given? under 18? parent approved? (see get_my_status in schema.sql)
+  async function myStatus() {
+    if (!db || !current) return null;
+    const { data, error } = await db.rpc('get_my_status');
+    if (error) { console.error('Could not load account status:', error); return null; }
+    return data;
+  }
+
+  // Why you can't submit yet, or null when you can.
+  function notReadyReason(status) {
+    if (!status) return null;
+    if (!status.has_birthdate) return 'Before you can submit, add your birthdate on your account page.';
+    if (!status.cleared) return 'Your account is waiting for your parent or guardian to approve it. You can submit once they do.';
+    return null;
+  }
+
+  // Emails each parent a log-in link to parent.html, where they approve or
+  // decline. Uses Supabase's own log-in email (edit its wording in Supabase ->
+  // Authentication -> Emails). Returns true if every email was sent.
+  async function askParents(emails) {
+    const unique = [...new Set(emails.filter(Boolean).map(e => e.trim().toLowerCase()))];
+    const results = await Promise.all(unique.map(email => db.auth.signInWithOtp({
+      email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/parent.html' }
+    })));
+    results.forEach(r => { if (r.error) console.error('Could not email a parent:', r.error); });
+    return results.every(r => !r.error);
+  }
+
   window.MSG = {
     db,
     onAuth(fn) {
       listeners.push(fn);
       if (known) fn(current);
     },
+    make,
     loadStories,
-    reactions
+    reactions,
+    uploadPhoto,
+    myStatus,
+    notReadyReason,
+    askParents
   };
 })();
