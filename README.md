@@ -12,7 +12,10 @@ All pages live in `public/` and share `styles.css` (look) and `app.js`
 | Submit a Story | `submit.html` |
 | Research (published research + "Add Research" form) | `research.html` |
 | About (our story, founders) | `about.html` |
-| Join (sign up / log in / my account) | `join.html` |
+| Join (sign up / log in / my account, points, Log my impact, parent approvals) | `join.html` |
+| How Points Work | `points.html` |
+| Parent approval (link from the approval email) | `consent.html` |
+| Teen profile (first name + last initial, points, stories) | `profile.html` |
 | Admin panel | `admin.html` |
 
 The menu and footer are repeated in each page, so change them in every
@@ -31,6 +34,53 @@ in `supabase/schema.sql`.
 The Supabase keys live in Vercel environment variables. At deploy time,
 `scripts/build-config.js` writes them to `public/config.js` (not committed),
 which the page loads.
+
+### Parent consent, group stories & points
+- **Ages:** Join asks for a birthdate (private, never shown). Under 13 can't
+  join. Ages 13-17 give a parent's email; the parent gets an approval email
+  (link expires after 14 days). Until they approve, the teen can read but can't
+  submit stories/research or earn points. Accounts made before this get asked
+  for their birthdate on the Account page.
+- **Stories:** every story has one or more *story members* (`story_members`).
+  Each member under 18 needs their parent's approval (and the photo is
+  approved separately: one "no" hides it). Status flow: `waiting_parent` →
+  `ready` → `published` (or `rejected` / `removed`). The database refuses to
+  publish a story that's still waiting. A nomination by a parent ("I am this
+  teen's parent") must be verified by an admin.
+- **Older stories:** stories that were already live before this upgrade stay
+  live, but the admin panel flags under-18 ones ("No consent on record") so you
+  can request approval or take them down. Pending under-18 ones now wait for a
+  parent; use "Request parent approval" on the story.
+- **Points:** every point is a row in `points_entries`; totals are added up
+  from approved rows (`profiles.points` is a copy kept in step). Story,
+  nomination, research and featured points are added automatically when an
+  admin publishes/features; "Log my impact" entries go to the admin **Points**
+  tab. **Change point values, the monthly volunteer-hours cap and badge levels
+  in Table Editor → `points_settings`** (the How Points Work page reads them).
+- **Parent accounts:** a Parent / Guardian account whose email matches the
+  parent email a teen gave can link with the code on the teen's Account page,
+  and approve or remove things under "My teen's approvals".
+- **Withdrawing consent:** the approval page and parent accounts have "Remove
+  my teen's story or photo"; it hides it right away and emails admins. Every
+  decision is stored in `consent_records` (admin panel → Consent tab).
+
+### Emails
+The database queues emails in `email_outbox`; `api/send-emails.js` (a Vercel
+function) sends them through [Resend](https://resend.com). Pages call it right
+after something queues an email, and `vercel.json` runs it once a day as a
+backup. Until it's set up, emails just wait in the queue and admins can copy
+each approval link from the admin panel → Consent tab.
+1. Make a long random secret and save it in Supabase (SQL Editor):
+   ```sql
+   insert into public.app_settings (key, value) values ('email_worker_secret', 'PASTE-A-LONG-RANDOM-SECRET')
+   on conflict (key) do update set value = excluded.value;
+   ```
+2. In Vercel → Environment Variables add `EMAIL_WORKER_SECRET` (same secret),
+   `RESEND_API_KEY`, `EMAIL_FROM` (e.g. `MSG Teens <hello@msgteens.com>`, a
+   domain verified in Resend) and `SITE_URL` (e.g. `https://www.msgteens.com`).
+   These are only read by the server function; `build-config.js` never copies
+   them into `config.js`.
+3. Redeploy, then use "Send queued emails now" in the admin panel to check.
 
 ### Setup
 1. **Create the tables:** Supabase dashboard → **SQL Editor** → paste
@@ -67,19 +117,22 @@ update public.profiles set is_admin = true where email = 'you@example.com';
 "No admin access", and the database refuses their admin actions as well.
 
 ### Managing data in the Supabase dashboard
-- Approved stories appear on the Wall of Fame (`stories.html`), and the
-  newest three on the home page, the next time the page loads, with their photo. The public sees the
-  name, grade, school, city/state, story and photo description, but never
-  the teen's age or who submitted it. Moving a story back to pending or
-  rejected removes it and makes its photo private again.
-- New stories arrive with `status` = `pending`. Read them in Table Editor →
-  `stories`, and set `status` to `approved` (or `rejected`).
+- Published stories appear on the Wall of Fame (`stories.html`), and the
+  newest three on the home page, the next time the page loads. The public sees the
+  name, grade, school, city/state, story and photo description (group stories:
+  members as first name + last initial), but never
+  the teen's age, email or who submitted it. Taking a story down or moving it
+  back to review removes it and makes its photo private again.
+- Publish stories in the admin panel (not by editing `status` by hand, which
+  would skip the parent-approval checks and points).
 - Story photos: Storage → `story-photos`. The story's `photo_path` column is
-  the file's path in that bucket. Only photos of approved stories are visible
-  to the public.
+  the file's path in that bucket. Only photos of published stories whose
+  photo every parent approved are visible to the public.
 - After changing `supabase/schema.sql`, run the whole file again in the SQL
   Editor; it's safe to re-run and upgrades existing tables.
-- Award points: Table Editor → `profiles` → edit `points`.
+- Award points: admin panel → Members → set the total (this adds an
+  "Adjustment" entry to the member's points history), or review logs in the
+  Points tab. Don't edit `profiles.points` directly; it's recalculated.
 
 ### Research page
 `research.html` lists published research and has an "Add Research" form
@@ -87,7 +140,8 @@ update public.profiles set is_admin = true where email = 'you@example.com';
 `research` table, with an optional chart/photo in the private
 `research-photos` bucket.
 - Research added by an **admin** account goes live right away.
-- Everyone else's arrives as `pending`; approve or reject it in the admin
+- Everyone else's arrives as `pending` (or `waiting_parent` first, if the
+  researcher is under 18); approve or reject it in the admin
   panel's **Research** tab.
 - To create the table, run the whole `supabase/schema.sql` again in the SQL
   Editor (safe to re-run).
@@ -97,3 +151,4 @@ update public.profiles set is_admin = true where email = 'you@example.com';
 SUPABASE_URL=... SUPABASE_PUBLISHABLE_KEY=... node scripts/build-config.js
 python3 -m http.server -d public
 ```
+(`api/send-emails.js` only runs on Vercel, so locally emails stay queued.)

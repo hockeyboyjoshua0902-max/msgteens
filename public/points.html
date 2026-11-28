@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Points Work — MSG Teens</title>
+<meta name="description" content="How MSG Teens points, the monthly leaderboard and badges work.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- NAV (same on every page; generated together so they stay in sync) -->
+<nav>
+  <div class="nav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="14" cy="14" r="5" fill="#5B3FD4"/>
+          <circle cx="4" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="4" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <line x1="9" y1="11" x2="6" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="11" x2="22" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="9" y1="17" x2="6" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="17" x2="22" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+      <span class="nav-logo-text">MSG Teens</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="stories.html">Wall of Fame</a></li>
+      <li><a href="submit.html">Submit a Story</a></li>
+      <li><a href="research.html">Research</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="join.html" class="nav-cta">Join Now</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main>
+<header class="page-hero">
+  <div class="container">
+    <p class="eyebrow">Points</p>
+    <h1>How points work</h1>
+    <p>Teens earn points only for real good work that an admin has verified. Here are the rules.</p>
+  </div>
+</header>
+
+<section class="section">
+  <div class="container narrow">
+    <!-- Filled from get_points_settings(), so the values here always match the site -->
+    <div class="table-wrap">
+      <table class="rules-table">
+        <thead><tr><th>Action</th><th>Points</th><th>When it's awarded</th></tr></thead>
+        <tbody id="rulesRows"><tr><td colspan="3">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="container narrow prose">
+    <h2 class="h2">Limits</h2>
+    <ul id="limits">
+      <li>Points go to the teen the work is about, not to whoever submitted it.</li>
+      <li>No points for likes or comments.</li>
+      <li id="hoursCap">Volunteer hours are capped each month.</li>
+      <li>Only accounts with the Teen role earn points or appear on the leaderboard. Teens under 18 start earning once a parent approves their account.</li>
+      <li id="groupRule">Group stories: each member with an account gets the full story points.</li>
+      <li>Admins can remove points later if something turns out to be false.</li>
+    </ul>
+    <h2 class="h2">Leaderboard &amp; badges</h2>
+    <ul>
+      <li>The home page leaderboard counts this month's approved points and resets on the 1st of each month.</li>
+      <li id="badgeRule">Badges are earned at all-time point milestones.</li>
+    </ul>
+    <p><a class="btn-primary" href="join.html">Join and start earning →</a></p>
+  </div>
+</section>
+</main>
+
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <strong>MSG Teens</strong>
+        Misunderstood. Just like MSG.<br>
+        Founded by Joshua Wright (Central Catholic) · Co&#8209;founder Annabelle Wright · Pittsburgh, PA
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="stories.html">Wall of Fame</a>
+        <a href="submit.html">Submit a Story</a>
+        <a href="research.html">Research</a>
+        <a href="about.html">About</a>
+        <a href="join.html">Join</a>
+        <a href="points.html">How Points Work</a>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 MSG Teens. All rights reserved.</div>
+  </div>
+</footer>
+
+<!-- config.js is generated at build time from Vercel environment variables (scripts/build-config.js) -->
+<!-- config.js is generated at build time from Vercel environment variables (scripts/build-config.js) -->
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+<script>
+  const rows = document.getElementById('rulesRows');
+  (async () => {
+    const { data, error } = MSG.db ? await MSG.db.rpc('get_points_settings') : { error: true };
+    if (error) {
+      if (error !== true) console.error(error);
+      rows.replaceChildren(MSG.make('tr'));
+      const td = MSG.make('td', null, "The points rules couldn't load right now. Please try again later.");
+      td.colSpan = 3;
+      rows.firstChild.appendChild(td);
+      return;
+    }
+    const get = key => data.find(r => r.key === key) || {};
+    rows.replaceChildren(...data.filter(r => r.kind === 'earn').map(r => {
+      const tr = MSG.make('tr');
+      tr.append(MSG.make('td', null, r.label),
+                MSG.make('td', 'pts', (r.shown_as || '{value}').replace('{value}', r.value)),
+                MSG.make('td', null, r.note || ''));
+      return tr;
+    }));
+    const cap = get('volunteer_hours_monthly_cap').value;
+    const rate = get('volunteer_hours').value;
+    document.getElementById('hoursCap').textContent = 'Volunteer hours are capped at ' + cap + ' hours (' + cap * rate + ' points) a month.';
+    document.getElementById('groupRule').textContent = 'Group stories: each member with an account gets the full ' + get('story_published').value + ' points.';
+    const badges = data.filter(r => r.kind === 'badge');
+    if (badges.length) {
+      document.getElementById('badgeRule').textContent = 'Badges at ' + badges.map(b => b.value + ' (' + b.label + ')').join(', ') + ' all-time points.';
+    }
+  })();
+</script>
+</body>
+</html>

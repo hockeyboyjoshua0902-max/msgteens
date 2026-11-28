@@ -84,6 +84,10 @@
       <a href="join.html?next=research.html" class="btn-primary">Log In / Sign Up</a>
     </div>
 
+    <div class="form-card story-card story-login" id="researchBlocked" hidden>
+      <p id="researchBlockedText"></p>
+      <a href="join.html" class="btn-primary">Go to my account</a>
+    </div>
     <div class="form-card story-card" id="researchCard" hidden>
       <form class="story-form" id="researchForm">
         <fieldset>
@@ -132,6 +136,7 @@
             <input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
           <label>Image description (optional)
             <input type="text" id="photoDescription" maxlength="1000"></label>
+          <p class="hint">If you’re under 18, your parent or guardian approves your research (and image) before it goes to our team.</p>
           <label class="choice"><input type="checkbox" id="permission" required> MSG Teens has permission to share this research and image. <span class="req">*</span></label>
         </fieldset>
 
@@ -159,6 +164,7 @@
         <a href="research.html">Research</a>
         <a href="about.html">About</a>
         <a href="join.html">Join</a>
+        <a href="points.html">How Points Work</a>
       </div>
     </div>
     <div class="footer-bottom">© 2026 MSG Teens. All rights reserved.</div>
@@ -179,6 +185,7 @@
   const empty = field('researchEmpty');
   let currentUser = null;
   let isAdmin = false;
+  let isMinor = false; // under 18: research waits for a parent first
   let research = [];
   let photoUrls = {};
   let topic = 'All';
@@ -309,14 +316,22 @@
   MSG.onAuth(async session => {
     currentUser = session ? session.user : null;
     field('researchLogin').hidden = !!currentUser;
-    field('researchCard').hidden = !currentUser;
+    field('researchCard').hidden = true;
+    field('researchBlocked').hidden = true;
     isAdmin = false;
     if (currentUser) {
-      const [{ data: profile }, { data: admin }] = await Promise.all([
-        db.from('profiles').select('name, school').eq('id', currentUser.id).single(),
-        db.rpc('is_admin')
-      ]);
-      isAdmin = !!admin;
+      const profile = await MSG.account();
+      isAdmin = !!(profile && profile.is_admin);
+      isMinor = !!(profile && profile.under_18);
+      // Submitting needs an approved account (18+, or a parent said yes).
+      if (profile && !profile.can_contribute) {
+        field('researchBlockedText').textContent = profile.consent_status === 'needs_birthdate'
+          ? 'Please add your birthdate on your account page before adding research.'
+          : 'Your account is waiting for a parent or guardian’s approval. Once they approve, you can add research.';
+        field('researchBlocked').hidden = false;
+        return;
+      }
+      field('researchCard').hidden = false;
       // Pre-fill your name and school from your account.
       if (profile && profile.name && !field('researcherName').value) field('researcherName').value = profile.name;
       if (profile && profile.school && !field('researchSchool').value) field('researchSchool').value = profile.school;
@@ -366,6 +381,9 @@
       if (isAdmin) {
         showMessage('✓ Published! Your research is now live above.');
         loadResearch();
+      } else if (isMinor) {
+        MSG.sendQueuedEmails();
+        showMessage('✓ Thank you! We emailed your parent or guardian to approve it. It will appear once they approve and our team reviews it.');
       } else {
         showMessage('✓ Thank you! Your research was submitted and will appear once our team reviews it.');
       }

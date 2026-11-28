@@ -57,6 +57,7 @@
 
 <section class="section" id="teen-stories">
   <div class="container">
+    <div class="toolbar-chips wall-filters" id="storyFilters" hidden></div>
     <div class="ts-grid" id="tsGrid" aria-busy="true">
       <!-- Placeholder cards while stories load, so the page doesn't jump -->
       <div class="ts-card ts-skeleton" aria-hidden="true"><div class="sk-photo"></div><div class="ts-body"><span class="sk-line short"></span><span class="sk-line title"></span><span class="sk-line short"></span><span class="sk-line label"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line label"></span><span class="sk-line"></span></div></div>
@@ -197,6 +198,7 @@
         <a href="research.html">Research</a>
         <a href="about.html">About</a>
         <a href="join.html">Join</a>
+        <a href="points.html">How Points Work</a>
       </div>
     </div>
     <div class="footer-bottom">© 2026 MSG Teens. All rights reserved.</div>
@@ -208,7 +210,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 <script>
-MSG.loadStories({ grid: document.getElementById('tsGrid'), empty: document.getElementById('tsEmpty') });
+MSG.loadStories({ grid: document.getElementById('tsGrid'), empty: document.getElementById('tsEmpty'), filters: document.getElementById('storyFilters') });
 
   // ── Teens in Action pop-up ──
   const dialog = document.getElementById('activityDialog');

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teen Profile — MSG Teens</title>
+<meta name="description" content="A teen on MSG Teens: their points and stories.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- NAV (same on every page; generated together so they stay in sync) -->
+<nav>
+  <div class="nav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="14" cy="14" r="5" fill="#5B3FD4"/>
+          <circle cx="4" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="4" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <line x1="9" y1="11" x2="6" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="11" x2="22" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="9" y1="17" x2="6" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="17" x2="22" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+      <span class="nav-logo-text">MSG Teens</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="stories.html">Wall of Fame</a></li>
+      <li><a href="submit.html">Submit a Story</a></li>
+      <li><a href="research.html">Research</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="join.html" class="nav-cta">Join Now</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main>
+<header class="page-hero">
+  <div class="container">
+    <p class="eyebrow">Teen Profile</p>
+    <h1 id="profileName">&nbsp;</h1>
+    <p id="profileMeta"></p>
+    <div class="badges" id="profileBadges" style="justify-content:center"></div>
+  </div>
+</header>
+
+<section class="section">
+  <div class="container">
+    <div class="ts-grid" id="tsGrid" aria-busy="true"></div>
+    <p class="ts-empty" id="tsEmpty" hidden>No stories on the Wall of Fame yet.</p>
+  </div>
+</section>
+</main>
+
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <strong>MSG Teens</strong>
+        Misunderstood. Just like MSG.<br>
+        Founded by Joshua Wright (Central Catholic) · Co&#8209;founder Annabelle Wright · Pittsburgh, PA
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="stories.html">Wall of Fame</a>
+        <a href="submit.html">Submit a Story</a>
+        <a href="research.html">Research</a>
+        <a href="about.html">About</a>
+        <a href="join.html">Join</a>
+        <a href="points.html">How Points Work</a>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 MSG Teens. All rights reserved.</div>
+  </div>
+</footer>
+
+<!-- config.js is generated at build time from Vercel environment variables (scripts/build-config.js) -->
+<!-- config.js is generated at build time from Vercel environment variables (scripts/build-config.js) -->
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+<script>
+  // profile.html?id=<profile id>: first name + last initial, points and their stories only.
+  const id = new URLSearchParams(location.search).get('id');
+  (async () => {
+    const nameEl = document.getElementById('profileName');
+    const { data, error } = MSG.db && id ? await MSG.db.rpc('get_public_profile', { profile_id: id }) : { data: null };
+    if (error) console.error(error);
+    if (!data) {
+      nameEl.textContent = 'Profile not found';
+      document.getElementById('tsGrid').removeAttribute('aria-busy');
+      return;
+    }
+    nameEl.textContent = data.name;
+    document.title = data.name + ' — MSG Teens';
+    document.getElementById('profileMeta').textContent = data.points_this_month + ' points this month · '
+      + data.points_all_time + ' all-time · Member since ' + new Date(data.member_since).getFullYear();
+    const { data: rules } = await MSG.db.rpc('get_points_settings');
+    document.getElementById('profileBadges').replaceChildren(...(rules || [])
+      .filter(r => r.kind === 'badge' && data.points_all_time >= r.value)
+      .map(b => MSG.make('span', 'badge-pill', b.label)));
+    MSG.loadStories({ grid: document.getElementById('tsGrid'), empty: document.getElementById('tsEmpty'), memberId: id });
+  })();
+</script>
+</body>
+</html>

@@ -388,7 +388,7 @@ button.img-tile:focus-visible { outline: 3px solid var(--blue); outline-offset: 
 .story-form label { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 600; }
 .story-form label.choice { flex-direction: row; align-items: center; gap: 12px; font-weight: 500; }
 .story-form .req { color: var(--blue); }
-.story-form input[type=text], .story-form input[type=number], .story-form select, .story-form textarea {
+.story-form input[type=text], .story-form input[type=number], .story-form input[type=email], .story-form input[type=date], .story-form select, .story-form textarea {
   padding: 14px 16px; border: 2px solid var(--blue-light); border-radius: 10px;
   font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 400;
   outline: none; background: var(--white); transition: border-color 0.2s;
@@ -417,6 +417,94 @@ button.img-tile:focus-visible { outline: 3px solid var(--blue); outline-offset: 
 .rs-more { display: flex; flex-direction: column; gap: 10px; }
 .rs-sources { padding-left: 20px; font-size: 14px; line-height: 1.6; color: #333; overflow-wrap: anywhere; }
 .story-form label .hint { font-weight: 400; margin-top: -4px; }
+
+/* ── PARENT CONSENT, GROUP STORIES & POINTS ── */
+/* Wall of Fame group cards */
+.ts-members { font-size: 15px; font-weight: 600; color: var(--text); }
+.ts-member-link { color: inherit; text-decoration: underline; text-decoration-color: var(--blue-light); text-underline-offset: 3px; }
+.ts-member-link:hover { color: var(--blue); }
+.ts-card:not(.open) .ts-extra { display: none; }
+.ts-member-list { padding-left: 20px; font-size: 14px; line-height: 1.7; color: #333; }
+.toolbar-chips.wall-filters { margin-top: 0; }
+
+/* Notices (waiting for parent approval, etc.) */
+.notice {
+  width: 100%; background: var(--blue-pale); border-left: 4px solid var(--blue);
+  border-radius: 10px; padding: 16px 18px; font-size: 15px; color: var(--text);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.notice strong { color: var(--black); }
+.notice.warn { background: #fff6e5; border-left-color: #e0a000; }
+.notice .signup-form { gap: 10px; }
+.inline-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.inline-form input { flex: 1; min-width: 200px; }
+.form-card .field-note { font-size: 13px; color: var(--grey); margin-top: -6px; }
+.signup-form .field-label { font-size: 14px; font-weight: 600; margin-bottom: -6px; }
+#parentFields { display: flex; flex-direction: column; gap: 10px; }
+.plain-input {
+  padding: 11px 14px; border: 2px solid var(--blue-light); border-radius: 10px;
+  font-family: 'DM Sans', sans-serif; font-size: 15px; outline: none; background: var(--white);
+}
+.plain-input:focus { border-color: var(--blue); }
+
+/* Account page panels */
+.account-sections { display: grid; gap: 32px; }
+.account-sections .form-card { padding: 36px; }
+.account-sections h2 { font-family: 'Playfair Display', serif; font-size: 26px; margin-bottom: 6px; }
+.points-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
+.points-tile { background: var(--blue-pale); border-radius: 12px; padding: 16px 18px; }
+.points-tile .num { font-family: 'Playfair Display', serif; font-size: 32px; font-weight: 900; line-height: 1.1; }
+.points-tile .label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--grey); }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.badge-pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 50px; background: var(--black); color: var(--white); }
+.badge-pill.locked { background: none; color: var(--grey); border: 1px dashed var(--grey); }
+.history { width: 100%; border-collapse: collapse; font-size: 14px; }
+.history th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--grey); padding: 8px 10px; border-bottom: 2px solid var(--blue-light); }
+.history td { padding: 10px; border-bottom: 1px solid var(--blue-pale); vertical-align: top; }
+.history .why { display: block; font-size: 13px; color: var(--grey); }
+.table-wrap { overflow-x: auto; }
+.status-pill { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 50px; background: var(--blue-pale); color: var(--blue); white-space: nowrap; }
+.status-pill.pending, .status-pill.waiting { background: #fff3e0; color: #b26a00; }
+.status-pill.approved { background: #e6f4ea; color: #1f8a4c; }
+.status-pill.rejected, .status-pill.removed, .status-pill.declined, .status-pill.withdrawn { background: #fdecea; color: #c62828; }
+.link-code { font-family: monospace; font-size: 22px; letter-spacing: 0.15em; background: var(--blue-pale); padding: 6px 14px; border-radius: 8px; }
+.approval { border: 2px solid var(--blue-pale); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.approval h3 { font-size: 17px; }
+.approval .meta { font-size: 13px; color: var(--grey); }
+.approval img { max-width: 260px; border-radius: 10px; }
+.approval .ts-text { display: block; }
+.approval label.choice { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.approval label.choice input { width: 20px; height: 20px; accent-color: var(--blue); }
+.prose .h2 { margin: 8px 0 16px; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.btn-row .btn-primary, .btn-row .btn-outline { padding: 10px 22px; font-size: 14px; border: 2px solid var(--blue); }
+button.btn-primary { cursor: pointer; font-family: 'DM Sans', sans-serif; }
+button.btn-primary:disabled, .btn-outline:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: none; }
+.btn-outline.danger { color: var(--error); border-color: var(--error); }
+
+/* Submit a Story: group members */
+.member-card { border: 2px solid var(--blue-pale); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.member-card-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.member-card .row3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; }
+.story-form button.link-btn { background: none; border: none; color: var(--blue); font-weight: 600; cursor: pointer; font-family: inherit; font-size: 14px; padding: 0; }
+.story-form button.add-member { align-self: flex-start; background: none; border: 2px dashed var(--blue); color: var(--blue); border-radius: 50px; padding: 10px 22px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 14px; }
+
+/* How Points Work */
+.rules-table { width: 100%; border-collapse: collapse; background: var(--white); border-radius: var(--radius); overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.06); }
+.rules-table th { background: var(--black); color: var(--white); text-align: left; padding: 14px 18px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+.rules-table td { padding: 14px 18px; border-bottom: 1px solid var(--blue-pale); vertical-align: top; }
+.rules-table td.pts { font-weight: 700; color: var(--blue); white-space: nowrap; }
+.prose ul { padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.leaderboard .lb-empty { color: var(--grey); font-size: 14px; padding: 12px 0; }
+.leaderboard a.entry-name { color: var(--white); text-decoration: none; }
+.leaderboard a.entry-name:hover { text-decoration: underline; }
+.leaderboard-link { display: inline-block; margin-top: 14px; color: var(--blue-light); font-size: 14px; font-weight: 600; }
+
+@media (max-width: 640px) {
+  .points-summary { grid-template-columns: 1fr 1fr; }
+  .member-card .row3 { grid-template-columns: 1fr; }
+  .account-sections .form-card { padding: 26px 20px; }
+}
 
 /* ── FOOTER ── */
 footer { background: #0f0f0f; color: #999; padding: 64px 0 40px; font-size: 14px; }

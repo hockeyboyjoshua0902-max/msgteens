@@ -94,37 +94,15 @@
     <div class="leader-intro">
       <p class="eyebrow">Leaderboard</p>
       <h2 class="h2">This month's top teens</h2>
-      <p>Members earn points for doing good in their community. The top teens each month get a spot right here.</p>
+      <p>Teens earn points for good work an admin has verified. The top teens each month get a spot right here.</p>
       <a href="join.html" class="btn-primary">Join and start earning →</a>
     </div>
     <div class="leaderboard">
       <h3>🏆 Leaderboard</h3>
-      <p class="leaderboard-month">May 2026 · Resets monthly</p>
-      <div class="leaderboard-entry">
-        <div class="rank gold">1</div>
-        <div class="entry-info"><div class="entry-name">Aaliyah M.</div><div class="entry-action">Led a food drive</div></div>
-        <div class="entry-pts">47 pts</div>
-      </div>
-      <div class="leaderboard-entry">
-        <div class="rank silver">2</div>
-        <div class="entry-info"><div class="entry-name">Marcus T.</div><div class="entry-action">Tutored 3 students</div></div>
-        <div class="entry-pts">38 pts</div>
-      </div>
-      <div class="leaderboard-entry">
-        <div class="rank bronze">3</div>
-        <div class="entry-info"><div class="entry-name">Sofia R.</div><div class="entry-action">Community mural</div></div>
-        <div class="entry-pts">31 pts</div>
-      </div>
-      <div class="leaderboard-entry">
-        <div class="rank">4</div>
-        <div class="entry-info"><div class="entry-name">Darius W.</div><div class="entry-action">Helped elderly neighbor</div></div>
-        <div class="entry-pts">24 pts</div>
-      </div>
-      <div class="leaderboard-entry">
-        <div class="rank">5</div>
-        <div class="entry-info"><div class="entry-name">Priya K.</div><div class="entry-action">Organized cleanup</div></div>
-        <div class="entry-pts">19 pts</div>
-      </div>
+      <p class="leaderboard-month" id="lbMonth">Resets monthly</p>
+      <!-- Filled from get_leaderboard(): this month's approved points only -->
+      <div id="lbEntries" aria-busy="true"></div>
+      <a class="leaderboard-link" href="points.html">How points work →</a>
     </div>
   </div>
 </section>
@@ -165,6 +143,7 @@
         <a href="research.html">Research</a>
         <a href="about.html">About</a>
         <a href="join.html">Join</a>
+        <a href="points.html">How Points Work</a>
       </div>
     </div>
     <div class="footer-bottom">© 2026 MSG Teens. All rights reserved.</div>
@@ -182,6 +161,30 @@
   if (moved[location.hash]) location.replace(moved[location.hash]);
 
   MSG.loadStories({ grid: document.getElementById('tsGrid'), section: document.getElementById('latest'), limit: 3 });
+
+  // ── Leaderboard: this month's approved points (Teen accounts only) ──
+  (async () => {
+    const box = document.getElementById('lbEntries');
+    document.getElementById('lbMonth').textContent =
+      new Date().toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + ' · Resets monthly';
+    const { data, error } = MSG.db ? await MSG.db.rpc('get_leaderboard', { max_rows: 5 }) : { error: true };
+    box.removeAttribute('aria-busy');
+    if (error || !data.length) {
+      if (error && error !== true) console.error(error);
+      box.replaceChildren(MSG.make('p', 'lb-empty', error ? "The leaderboard couldn't load right now." : 'No points yet this month. Be the first!'));
+      return;
+    }
+    const ranks = ['gold', 'silver', 'bronze'];
+    box.replaceChildren(...data.map((row, i) => {
+      const entry = MSG.make('div', 'leaderboard-entry');
+      const info = MSG.make('div', 'entry-info');
+      const name = MSG.make('a', 'entry-name', row.name);
+      name.href = 'profile.html?id=' + encodeURIComponent(row.profile_id);
+      info.append(name, MSG.make('div', 'entry-action', row.did));
+      entry.append(MSG.make('div', 'rank ' + (ranks[i] || ''), String(i + 1)), info, MSG.make('div', 'entry-pts', row.points + ' pts'));
+      return entry;
+    }));
+  })();
 </script>
 </body>
 </html>

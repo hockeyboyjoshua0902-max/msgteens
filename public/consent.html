@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parent Approval — MSG Teens</title>
+<meta name="description" content="Approve or decline your teen on MSG Teens.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- NAV (same on every page; generated together so they stay in sync) -->
+<nav>
+  <div class="nav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="14" cy="14" r="5" fill="#5B3FD4"/>
+          <circle cx="4" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="8" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="4" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <circle cx="24" cy="20" r="2.5" fill="#5B3FD4" opacity="0.6"/>
+          <line x1="9" y1="11" x2="6" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="11" x2="22" y2="9.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="9" y1="17" x2="6" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+          <line x1="19" y1="17" x2="22" y2="18.5" stroke="#5B3FD4" stroke-width="1.5" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+      <span class="nav-logo-text">MSG Teens</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="stories.html">Wall of Fame</a></li>
+      <li><a href="submit.html">Submit a Story</a></li>
+      <li><a href="research.html">Research</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="join.html" class="nav-cta">Join Now</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main>
+<header class="page-hero">
+  <div class="container">
+    <p class="eyebrow">For Parents &amp; Guardians</p>
+    <h1>Your approval</h1>
+    <p>MSG Teens shares real stories of teenagers doing good, so adults can see the side of teens they rarely get to see. Teens under 18 need a parent or guardian's OK to take part.</p>
+  </div>
+</header>
+
+<section class="section alt">
+  <div class="container narrow">
+    <div class="form-card" id="consentBox"><p>Loading…</p></div>
+    <p class="field-note" style="margin-top:20px">We never show a teen's age, email or who submitted a story. You can ask us to remove your teen's story or photo at any time; this page and your Parent account both have a Remove button once you've approved.</p>
+  </div>
+</section>
+</main>
+
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <strong>MSG Teens</strong>
+        Misunderstood. Just like MSG.<br>
+        Founded by Joshua Wright (Central Catholic) · Co&#8209;founder Annabelle Wright · Pittsburgh, PA
+      </div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="stories.html">Wall of Fame</a>
+        <a href="submit.html">Submit a Story</a>
+        <a href="research.html">Research</a>
+        <a href="about.html">About</a>
+        <a href="join.html">Join</a>
+        <a href="points.html">How Points Work</a>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 MSG Teens. All rights reserved.</div>
+  </div>
+</footer>
+
+<!-- config.js is generated at build time from Vercel environment variables (scripts/build-config.js) -->
+<!-- config.js is generated at build time from Vercel environment variables (scripts/build-config.js) -->
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+<script>
+  // consent.html?t=<token from the email>&choice=approve|decline
+  const params = new URLSearchParams(location.search);
+  const token = params.get('t');
+  const box = document.getElementById('consentBox');
+  const say = text => box.replaceChildren(MSG.make('p', null, text));
+
+  function show(request) {
+    if (!request) return say("This approval link isn't valid. Please use the newest email from MSG Teens.");
+    box.replaceChildren(MSG.consentCard(request, {
+      choice: params.get('choice'),
+      onAnswer: async (approve, photo) => {
+        const { data, error } = await MSG.db.rpc('answer_consent_request', { link_token: token, approve, approve_photo: photo });
+        if (error) throw error;
+        show(data);
+      },
+      onWithdraw: async what => {
+        const { data, error } = await MSG.db.rpc('withdraw_consent_request', { link_token: token, what });
+        if (error) throw error;
+        MSG.sendQueuedEmails();
+        show(data);
+      }
+    }));
+  }
+
+  (async () => {
+    if (!MSG.db) return say('This page is not set up yet. Please try again later.');
+    if (!/^[0-9a-f-]{36}$/i.test(token || '')) return show(null);
+    const { data, error } = await MSG.db.rpc('get_consent_request', { link_token: token });
+    if (error) { console.error(error); return say("This page couldn't load right now. Please try again later."); }
+    show(data);
+  })();
+</script>
+</body>
+</html>

@@ -98,6 +98,24 @@
   td.points input { width: 80px; padding: 6px 10px; margin-right: 6px; }
   .empty { text-align: center; color: #555; padding: 40px 16px; }
 
+  /* Consent, members and points */
+  .badge.waiting_parent, .badge.waiting, .badge.proposed { background: #fff3e0; color: var(--amber); }
+  .badge.ready, .badge.published, .badge.not_needed, .badge.accepted { background: #e6f4ea; color: var(--green); }
+  .badge.removed, .badge.declined, .badge.withdrawn, .badge.legacy, .badge.not_me { background: #fdecea; color: var(--red); }
+  .members { border-top: 2px solid var(--blue-pale); margin-top: 14px; padding-top: 4px; }
+  .member { padding: 10px 0; border-bottom: 1px solid var(--blue-pale); display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .member:last-child { border-bottom: none; }
+  .member.removed-member { opacity: 0.55; }
+  .member .name { font-weight: 600; }
+  .member .line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: #555; }
+  .member input[type=email] { padding: 5px 10px; border: 2px solid var(--blue-light); border-radius: 8px; min-width: 220px; }
+  .warn { background: #fff3e0; color: var(--amber); border-radius: 10px; padding: 8px 12px; font-size: 13px; margin: 8px 0; }
+  .section-title { font-family: 'Playfair Display', serif; font-size: 20px; margin: 4px 0 12px; }
+  .card + .card { margin-top: 16px; }
+  td .btn { margin: 2px 4px 2px 0; }
+  td.wrap { max-width: 320px; }
+  td .sub { display: block; font-size: 12px; color: #555; }
+
   @media (max-width: 760px) {
     header { padding: 14px 16px; }
     .stats { grid-template-columns: repeat(2, 1fr); }
@@ -139,22 +157,26 @@
   <div id="adminView" hidden>
     <div class="stats">
       <div class="stat"><div class="num" id="statMembers">–</div><div class="label">Members</div></div>
-      <div class="stat pending"><div class="num" id="statPending">–</div><div class="label">Pending stories</div></div>
-      <div class="stat"><div class="num" id="statApproved">–</div><div class="label">Approved</div></div>
-      <div class="stat"><div class="num" id="statRejected">–</div><div class="label">Rejected</div></div>
+      <div class="stat pending"><div class="num" id="statPending">–</div><div class="label">Ready for review</div></div>
+      <div class="stat"><div class="num" id="statWaiting">–</div><div class="label">Waiting for parent</div></div>
+      <div class="stat pending"><div class="num" id="statPoints">–</div><div class="label">Points to review</div></div>
     </div>
 
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="stories" aria-selected="true">Stories</button>
       <button class="tab" role="tab" data-tab="research" aria-selected="false">Research <span id="researchPendingCount"></span></button>
+      <button class="tab" role="tab" data-tab="points" aria-selected="false">Points <span id="pointsPendingCount"></span></button>
+      <button class="tab" role="tab" data-tab="consent" aria-selected="false">Consent</button>
       <button class="tab" role="tab" data-tab="members" aria-selected="false">Members</button>
     </div>
 
     <section id="storiesTab">
       <div class="toolbar" id="storyFilters">
-        <button class="chip" data-status="pending" aria-pressed="true">Pending</button>
-        <button class="chip" data-status="approved" aria-pressed="false">Approved</button>
+        <button class="chip" data-status="ready" aria-pressed="true">Ready for review</button>
+        <button class="chip" data-status="waiting_parent" aria-pressed="false">Waiting for parent</button>
+        <button class="chip" data-status="published" aria-pressed="false">Published</button>
         <button class="chip" data-status="rejected" aria-pressed="false">Rejected</button>
+        <button class="chip" data-status="removed" aria-pressed="false">Removed</button>
         <button class="chip" data-status="all" aria-pressed="false">All</button>
       </div>
       <div id="storyList"></div>
@@ -163,11 +185,64 @@
     <section id="researchTab" hidden>
       <div class="toolbar" id="researchFilters">
         <button class="chip" data-status="pending" aria-pressed="true">Pending</button>
+        <button class="chip" data-status="waiting_parent" aria-pressed="false">Waiting for parent</button>
         <button class="chip" data-status="approved" aria-pressed="false">Approved</button>
         <button class="chip" data-status="rejected" aria-pressed="false">Rejected</button>
+        <button class="chip" data-status="removed" aria-pressed="false">Removed</button>
         <button class="chip" data-status="all" aria-pressed="false">All</button>
       </div>
       <div id="researchList"></div>
+    </section>
+
+    <section id="pointsTab" hidden>
+      <div class="toolbar" id="pointsFilters">
+        <button class="chip" data-status="pending" aria-pressed="true">Pending</button>
+        <button class="chip" data-status="approved" aria-pressed="false">Approved</button>
+        <button class="chip" data-status="rejected" aria-pressed="false">Rejected</button>
+        <button class="chip" data-status="removed" aria-pressed="false">Removed</button>
+        <button class="chip" data-status="all" aria-pressed="false">All</button>
+      </div>
+      <div class="card">
+        <p class="meta">Approve sets the points shown (leave the box empty on volunteer hours to apply the monthly cap). Rejecting and removing ask for a reason, which the teen sees. Values live in Supabase → points_settings.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Member</th><th>What</th><th>Proof</th><th>Status</th><th>Points</th></tr></thead>
+            <tbody id="pointsRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="consentTab" hidden>
+      <div class="card">
+        <h2 class="section-title">Waiting for a parent</h2>
+        <p class="meta">Unanswered approval requests. If email isn't set up yet, copy the link and send it to the parent yourself.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Asked</th><th>For</th><th>Parent</th><th>Expires</th><th></th></tr></thead>
+            <tbody id="openRequestRows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="section-title">Consent records</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date &amp; time</th><th>Parent email</th><th>Teen</th><th>What</th><th>Decision</th><th>How</th><th>Item</th></tr></thead>
+            <tbody id="recordRows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="section-title">Email queue</h2>
+        <div class="toolbar"><button class="btn small" id="sendEmailsBtn">Send queued emails now</button><span class="meta" id="sendEmailsMsg"></span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Queued</th><th>To</th><th>Email</th><th>Status</th></tr></thead>
+            <tbody id="outboxRows"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <section id="membersTab" hidden>
@@ -177,7 +252,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Email</th><th>School</th><th>Role</th><th>Joined</th><th>Points</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>School</th><th>Role</th><th>Consent</th><th>Joined</th><th>All-time points</th></tr></thead>
             <tbody id="memberRows"></tbody>
           </table>
         </div>
@@ -197,9 +272,15 @@
 
   let stories = [];
   let members = [];
-  let storyFilter = 'pending';
+  let storyFilter = 'ready';
   let research = [];
   let researchFilter = 'pending';
+  let points = [];
+  let pointsFilter = 'pending';
+  let requests = [];
+  let records = [];
+  let outbox = [];
+  let membersById = {};
 
   // Build elements with textContent only: stories are visitor-written, so never use innerHTML.
   function el(tag, props, children) {
@@ -210,7 +291,7 @@
       else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
       else node.setAttribute(k, v);
     });
-    (children || []).forEach(c => c && node.appendChild(c));
+    (children || []).forEach(c => c && node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
     return node;
   }
 
@@ -224,53 +305,102 @@
   }
 
   const formatDate = iso => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const formatDateTime = iso => new Date(iso).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const roleNames = { teen: 'Teen', parent: 'Parent / Guardian', teacher: 'Teacher / Coach', community: 'Community Member' };
+  const statusNames = {
+    submitted: 'Submitted', waiting_parent: 'Waiting for parent', ready: 'Ready for review', published: 'Published',
+    pending: 'Pending', approved: 'Approved', rejected: 'Rejected', removed: 'Removed'
+  };
+  const consentNames = {
+    not_needed: '18+', pending: 'Waiting for parent', approved: 'Parent approved', declined: 'Parent declined',
+    withdrawn: 'Parent withdrew', legacy: 'No consent on record (older story)'
+  };
+  const accountConsentNames = { not_needed: '18+', approved: 'Parent approved', waiting: 'Waiting for parent', declined: 'Parent declined', needs_birthdate: 'No birthdate' };
+  const actionLabels = {
+    story_published: 'Story published', nomination_published: 'Nomination published', research_published: 'Research published',
+    featured_bonus: 'Featured bonus', volunteer_hours: 'Volunteer hours', activity: 'Teens in Action activity',
+    challenge: 'Partner challenge', adjustment: 'Adjustment'
+  };
+  const consentLink = token => location.origin + '/consent.html?t=' + token;
+  const memberLabel = m => m.first_name + (m.last_initial ? ' ' + m.last_initial + '.' : '');
+  const who = id => membersById[id] ? membersById[id].name + (membersById[id].email ? ' (' + membersById[id].email + ')' : '') : 'Unknown';
+
+  // Short-lived private links for photos (buckets are not public).
+  async function signPhotos(bucket, items, pathKey) {
+    const paths = items.map(i => i[pathKey]).filter(Boolean);
+    if (!paths.length) return;
+    const { data, error } = await db.storage.from(bucket).createSignedUrls(paths, 3600);
+    if (error) console.error(error);
+    const urls = Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
+    items.forEach(i => { i.photoUrl = urls[i[pathKey]] || null; });
+  }
+
+  // Run an admin RPC from a button; reload everything afterwards.
+  async function act(button, fn, args, okText) {
+    if (button) button.disabled = true;
+    const { error } = await db.rpc(fn, args);
+    if (error) {
+      if (button) button.disabled = false;
+      return showError('adminMsg', error.message);
+    }
+    showError('adminMsg', '');
+    if (okText) alert(okText);
+    loadAll();
+  }
+
+  async function copyText(text, button) {
+    try { await navigator.clipboard.writeText(text); button.textContent = 'Copied ✓'; }
+    catch (e) { prompt('Copy this link:', text); }
+  }
 
   // ── Data ──
   async function loadAll() {
     showError('adminMsg', '');
-    const [storyRes, memberRes, researchRes] = await Promise.all([
-      db.from('stories').select('*, submitter:profiles(name, email)').order('created_at', { ascending: false }),
-      db.from('profiles').select('id, name, email, school, role, points, is_admin, created_at').order('created_at', { ascending: false }),
-      db.from('research').select('*, submitter:profiles(name, email)').order('created_at', { ascending: false })
+    const [storyRes, memberRes, researchRes, pointsRes, requestRes, recordRes, outboxRes] = await Promise.all([
+      db.from('stories').select('*, submitter:profiles!stories_user_id_fkey(name, email), members:story_members!story_members_story_id_fkey(*)').order('created_at', { ascending: false }),
+      db.from('profiles').select('id, name, email, school, role, points, is_admin, created_at, consent_status').order('created_at', { ascending: false }),
+      db.from('research').select('*, submitter:profiles!research_user_id_fkey(name, email)').order('created_at', { ascending: false }),
+      db.from('points_entries').select('*').order('created_at', { ascending: false }).limit(1000),
+      db.from('consent_requests').select('*').order('created_at', { ascending: false }),
+      db.from('consent_records').select('*').order('created_at', { ascending: false }).limit(500),
+      db.from('email_outbox').select('id, created_at, to_email, kind, data, sent_at, attempts, last_error').order('created_at', { ascending: false }).limit(200)
     ]);
-    const loadError = storyRes.error || memberRes.error || researchRes.error;
+    const loadError = [storyRes, memberRes, researchRes, pointsRes, requestRes, recordRes, outboxRes].map(r => r.error).find(Boolean);
     if (loadError) {
       console.error(loadError);
-      return showError('adminMsg', 'Could not load data: ' + loadError.message);
+      return showError('adminMsg', 'Could not load data: ' + loadError.message + ' (did you re-run supabase/schema.sql?)');
     }
     stories = storyRes.data;
     members = memberRes.data;
     research = researchRes.data;
+    points = pointsRes.data;
+    requests = requestRes.data;
+    records = recordRes.data;
+    outbox = outboxRes.data;
+    membersById = Object.fromEntries(members.map(m => [m.id, m]));
+    stories.forEach(s => s.members.sort((a, b) => a.id - b.id));
 
-    const researchPaths = research.map(r => r.photo_path).filter(Boolean);
-    if (researchPaths.length) {
-      const { data, error } = await db.storage.from('research-photos').createSignedUrls(researchPaths, 3600);
-      if (error) console.error(error);
-      const urls = Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
-      research.forEach(r => { r.photoUrl = urls[r.photo_path] || null; });
-    }
-
-    // Short-lived private links for the story photos (bucket is not public).
-    const paths = stories.map(s => s.photo_path).filter(Boolean);
-    if (paths.length) {
-      const { data, error } = await db.storage.from('story-photos').createSignedUrls(paths, 3600);
-      if (error) console.error(error);
-      const urls = Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
-      stories.forEach(s => { s.photoUrl = urls[s.photo_path] || null; });
-    }
+    await Promise.all([
+      signPhotos('research-photos', research, 'photo_path'),
+      signPhotos('story-photos', stories, 'photo_path'),
+      signPhotos('impact-photos', points, 'proof_photo_path')
+    ]);
     renderStats();
     renderStories();
     renderResearch();
+    renderPoints();
+    renderConsent();
     renderMembers();
   }
 
   function renderStats() {
     const count = status => stories.filter(s => s.status === status).length;
     $('statMembers').textContent = members.length;
-    $('statPending').textContent = count('pending');
-    $('statApproved').textContent = count('approved');
-    $('statRejected').textContent = count('rejected');
+    $('statPending').textContent = count('ready');
+    $('statWaiting').textContent = count('waiting_parent');
+    const pointsPending = points.filter(e => e.status === 'pending').length;
+    $('statPoints').textContent = pointsPending;
+    $('pointsPendingCount').textContent = pointsPending ? '(' + pointsPending + ')' : '';
     const researchPending = research.filter(r => r.status === 'pending').length;
     $('researchPendingCount').textContent = researchPending ? '(' + researchPending + ')' : '';
   }
@@ -281,26 +411,92 @@
     list.replaceChildren();
     const shown = stories.filter(s => storyFilter === 'all' || s.status === storyFilter);
     if (!shown.length) {
-      list.appendChild(el('div', { class: 'card empty', text: storyFilter === 'pending' ? 'No stories waiting for review. 🎉' : 'No stories here yet.' }));
+      list.appendChild(el('div', { class: 'card empty', text: storyFilter === 'ready' ? 'No stories waiting for review. 🎉' : 'No stories here yet.' }));
       return;
     }
     shown.forEach(s => list.appendChild(storyCard(s)));
   }
 
+  // The newest request sent to a member's (or research's) parent.
+  const latestRequest = match => requests.find(match);
+
+  // Consent request line: who was asked, when, and Copy link / Resend.
+  function requestLine(req) {
+    if (!req) return null;
+    const open = !req.decided_at && !req.closed;
+    const expired = open && new Date(req.expires_at) < new Date();
+    const text = 'Asked ' + req.parent_email + ' on ' + formatDate(req.created_at)
+      + (req.decided_at ? ' · answered ' + formatDate(req.decided_at)
+        : expired ? ' · link expired ' + formatDate(req.expires_at) : ' · link expires ' + formatDate(req.expires_at));
+    const line = el('div', { class: 'line' }, [text]);
+    if (open && !expired) line.appendChild(el('button', { class: 'btn ghost small', text: 'Copy link', onclick: e => copyText(consentLink(req.token), e.target) }));
+    if (open) line.appendChild(el('button', { class: 'btn ghost small', text: 'Resend', onclick: e => act(e.target, 'admin_resend_consent', { request_id: req.id }, 'Sent a new request. The old link no longer works.') }));
+    return line;
+  }
+
+  function memberRow(s, m) {
+    const box = el('div', { class: 'member' + (m.removed ? ' removed-member' : '') });
+    const facts = [m.grade_level ? m.grade_level + ' grade' : null, m.school, m.role, m.is_adult ? '18+' : 'Under 18'].filter(Boolean).join(' · ');
+    box.appendChild(el('div', { class: 'line' }, [
+      el('span', { class: 'name', text: memberLabel(m) }),
+      facts,
+      el('span', { class: 'badge ' + m.consent, text: consentNames[m.consent] }),
+      s.photo_path && m.photo_consent !== 'not_needed' ? el('span', { class: 'badge ' + m.photo_consent, text: 'Photo: ' + (consentNames[m.photo_consent] || m.photo_consent) }) : null,
+      m.removed ? el('span', { class: 'badge removed', text: 'Removed' + (m.removed_reason ? ': ' + m.removed_reason : '') }) : null
+    ]));
+    if (m.removed) return box;
+
+    // Account match: shown with the person's account details so the admin can check it.
+    if (m.user_id) box.appendChild(el('div', { class: 'line', text: 'Account: ' + who(m.user_id) }));
+    else if (m.match_user_id) {
+      const line = el('div', { class: 'line' }, ['Suggested account: ' + who(m.match_user_id) + ' ',
+        el('span', { class: 'badge ' + m.match_status, text: { proposed: 'Waiting for teen', accepted: 'Teen says it\'s them', not_me: 'Teen says not them', rejected: 'Rejected' }[m.match_status] })]);
+      if (m.match_status === 'accepted') {
+        line.appendChild(el('button', { class: 'btn approve small', text: 'Confirm match', onclick: e => act(e.target, 'admin_confirm_member_match', { member_id: m.id, confirm: true }) }));
+        line.appendChild(el('button', { class: 'btn ghost small', text: 'Not a match', onclick: e => act(e.target, 'admin_confirm_member_match', { member_id: m.id, confirm: false }) }));
+      }
+      box.appendChild(line);
+    }
+
+    if (m.submitter_is_parent && m.consent === 'pending') {
+      box.appendChild(el('div', { class: 'line' }, [
+        el('span', { class: 'warn', text: 'The submitter (' + (s.submitter ? s.submitter.name + ', ' + s.submitter.email : 'unknown') + ') says they are this teen\'s parent. Verify before publishing.' }),
+        el('button', { class: 'btn approve small', text: 'Verify parent', onclick: e => { if (confirm('Confirm you have checked that the submitter is this teen\'s parent or guardian?')) act(e.target, 'admin_verify_parent_submitter', { member_id: m.id }); } })
+      ]));
+    }
+    const req = latestRequest(r => r.story_member_id === m.id);
+    if (req) box.appendChild(requestLine(req));
+    // No request yet (older stories), or the parent email needs correcting.
+    if (!m.is_adult && (m.consent === 'legacy' || (m.consent === 'pending' && !m.submitter_is_parent))) {
+      const input = el('input', { type: 'email', placeholder: 'Parent email', value: m.parent_email || '' });
+      box.appendChild(el('div', { class: 'line' }, [input,
+        el('button', { class: 'btn small', text: req ? 'Send to this email' : 'Request parent approval', onclick: e => act(e.target, 'admin_request_member_consent', { member_id: m.id, parent_email: input.value }, 'Request sent.') })]));
+    }
+    box.appendChild(el('div', { class: 'line' }, [el('button', { class: 'btn ghost small', text: 'Remove from story', onclick: e => {
+      const reason = prompt('Remove ' + memberLabel(m) + ' from this story? Reason (for your records):');
+      if (reason !== null) act(e.target, 'admin_remove_story_member', { member_id: m.id, reason });
+    } })]));
+    return box;
+  }
+
   function storyCard(s) {
+    const isGroup = s.story_type === 'group';
     const isSelf = s.submission_type === 'self';
-    const details = [
-      s.teen_age ? 'Age ' + s.teen_age : null,
-      s.grade_level ? s.grade_level + ' grade' : null,
-      s.school,
-      s.city_state
-    ].filter(Boolean).join(' · ');
+    const details = isGroup
+      ? [s.organization, s.members.filter(m => !m.removed).length + ' members'].filter(Boolean).join(' · ')
+      : [s.teen_age ? 'Age ' + s.teen_age : null, s.grade_level ? s.grade_level + ' grade' : null, s.school, s.city_state].filter(Boolean).join(' · ');
     const submitter = s.submitter ? (s.submitter.name + (s.submitter.email ? ' (' + s.submitter.email + ')' : '')) : 'Unknown';
+    const legacy = s.members.some(m => m.consent === 'legacy');
 
     const actions = el('div', { class: 'actions' });
-    if (s.status !== 'approved') actions.appendChild(el('button', { class: 'btn approve small', text: 'Approve', onclick: e => setStatus(s, 'approved', e.target) }));
-    if (s.status !== 'rejected') actions.appendChild(el('button', { class: 'btn reject small', text: 'Reject', onclick: e => setStatus(s, 'rejected', e.target) }));
-    if (s.status !== 'pending') actions.appendChild(el('button', { class: 'btn ghost small', text: 'Move to pending', onclick: e => setStatus(s, 'pending', e.target) }));
+    if (s.status === 'ready') actions.appendChild(el('button', { class: 'btn approve small', text: 'Publish', onclick: e => setStatus(s, 'published', e.target) }));
+    if (s.status === 'waiting_parent') actions.appendChild(el('button', { class: 'btn approve small', text: 'Publish', disabled: '', title: 'Waiting for parent approval' }));
+    if (['ready', 'waiting_parent', 'submitted'].includes(s.status)) actions.appendChild(el('button', { class: 'btn reject small', text: 'Reject', onclick: e => setStatus(s, 'rejected', e.target) }));
+    if (s.status === 'published') {
+      actions.appendChild(el('button', { class: 'btn small', text: s.featured ? 'Unfeature' : 'Feature (+bonus points)', onclick: e => act(e.target, 'admin_set_story_featured', { story_id: s.id, featured: !s.featured }) }));
+      actions.appendChild(el('button', { class: 'btn reject small', text: 'Take down', onclick: e => setStatus(s, 'removed', e.target) }));
+    }
+    if (['published', 'rejected', 'removed'].includes(s.status)) actions.appendChild(el('button', { class: 'btn ghost small', text: 'Move to review', onclick: e => setStatus(s, 'ready', e.target) }));
 
     const photo = s.photoUrl
       ? el('a', { href: s.photoUrl, target: '_blank', rel: 'noopener' }, [el('img', { src: s.photoUrl, alt: s.photo_description || 'Story photo' })])
@@ -309,16 +505,21 @@
     return el('article', { class: 'card story' }, [
       el('div', {}, [
         el('div', { class: 'story-head' }, [
-          el('span', { class: 'badge ' + s.status, text: s.status[0].toUpperCase() + s.status.slice(1) }),
-          el('span', { class: 'badge', text: isSelf ? 'Own story' : 'Nomination' }),
-          s.status === 'approved' ? el('a', { class: 'badge approved', href: '/stories.html', target: '_blank', rel: 'noopener', text: 'Live on Wall of Fame ↗' }) : null
+          el('span', { class: 'badge ' + s.status, text: statusNames[s.status] || s.status }),
+          el('span', { class: 'badge', text: isGroup ? 'Group project' : isSelf ? 'Own story' : 'Nomination' }),
+          s.featured ? el('span', { class: 'badge approved', text: '★ Featured' }) : null,
+          s.photo_path && !s.photo_approved ? el('span', { class: 'badge pending', text: 'Photo hidden (not approved)' }) : null,
+          s.status === 'published' ? el('a', { class: 'badge approved', href: '/stories.html', target: '_blank', rel: 'noopener', text: 'Live on Wall of Fame ↗' }) : null
         ]),
-        el('h3', { text: s.teen_name || '(no name)' }),
+        el('h3', { text: (isGroup ? s.group_name : s.teen_name) || '(no name)' }),
         el('p', { class: 'meta', text: details }),
-        el('h4', { text: isSelf ? 'What happened' : 'What the teen did' }),
+        legacy ? el('p', { class: 'warn', text: 'Published before parent consent existed: there is no parent approval on record for the teen(s) marked below. Request it, or take the story down.' }) : null,
+        el('h4', { text: isGroup ? 'What the group did' : isSelf ? 'What happened' : 'What the teen did' }),
         el('p', { class: 'text', text: s.body || '' }),
         el('h4', { text: 'Why it matters' }),
         el('p', { class: 'text', text: s.why_important || '' }),
+        el('h4', { text: isGroup ? 'Members & consent (check the list looks real)' : 'Consent' }),
+        el('div', { class: 'members' }, s.members.map(m => memberRow(s, m))),
         el('p', { class: 'meta', text: 'Submitted ' + formatDate(s.created_at) + ' by ' + submitter + (s.permission ? ' · Permission given ✓' : ' · No permission') }),
         actions
       ]),
@@ -336,9 +537,7 @@
       button.disabled = false;
       return showError('adminMsg', 'Could not update story: ' + error.message);
     }
-    story.status = status;
-    renderStats();
-    renderStories();
+    loadAll();
   }
 
   // ── Research ──
@@ -358,20 +557,23 @@
     const submitter = r.submitter ? (r.submitter.name + (r.submitter.email ? ' (' + r.submitter.email + ')' : '')) : 'Unknown';
 
     const actions = el('div', { class: 'actions' });
-    if (r.status !== 'approved') actions.appendChild(el('button', { class: 'btn approve small', text: 'Approve', onclick: e => setResearchStatus(r, 'approved', e.target) }));
+    if (r.status === 'waiting_parent') actions.appendChild(el('button', { class: 'btn approve small', text: 'Approve', disabled: '', title: 'Waiting for parent approval' }));
+    else if (r.status !== 'approved') actions.appendChild(el('button', { class: 'btn approve small', text: 'Approve', onclick: e => setResearchStatus(r, 'approved', e.target) }));
     if (r.status !== 'rejected') actions.appendChild(el('button', { class: 'btn reject small', text: 'Reject', onclick: e => setResearchStatus(r, 'rejected', e.target) }));
-    if (r.status !== 'pending') actions.appendChild(el('button', { class: 'btn ghost small', text: 'Move to pending', onclick: e => setResearchStatus(r, 'pending', e.target) }));
+    if (!['pending', 'waiting_parent'].includes(r.status)) actions.appendChild(el('button', { class: 'btn ghost small', text: 'Move to pending', onclick: e => setResearchStatus(r, 'pending', e.target) }));
 
     const photo = r.photoUrl
       ? el('a', { href: r.photoUrl, target: '_blank', rel: 'noopener' }, [el('img', { src: r.photoUrl, alt: r.photo_description || 'Research image' })])
       : el('div', { class: 'no-photo', text: r.photo_path ? 'Image unavailable' : 'No image' });
 
+    const req = latestRequest(x => x.research_id === r.id);
     const section = (title, text) => [el('h4', { text: title }), el('p', { class: 'text', text: text || '' })];
     return el('article', { class: 'card story' }, [
       el('div', {}, [
         el('div', { class: 'story-head' }, [
-          el('span', { class: 'badge ' + r.status, text: r.status[0].toUpperCase() + r.status.slice(1) }),
+          el('span', { class: 'badge ' + r.status, text: statusNames[r.status] || r.status }),
           el('span', { class: 'badge', text: r.topic }),
+          r.photo_path && !r.photo_approved ? el('span', { class: 'badge pending', text: 'Image hidden (not approved)' }) : null,
           r.status === 'approved' ? el('a', { class: 'badge approved', href: '/research.html', target: '_blank', rel: 'noopener', text: 'Live on Research page ↗' }) : null
         ]),
         el('h3', { text: r.title }),
@@ -381,6 +583,9 @@
         ...section('What they found', r.findings),
         ...section('Why it matters', r.why_important),
         ...section('Sources', r.sources),
+        req ? el('div', { class: 'members' }, [el('div', { class: 'member' }, [
+          el('div', { class: 'line' }, ['Parent consent ', el('span', { class: 'badge ' + (req.story_decision || 'waiting'), text: req.story_decision ? consentNames[req.story_decision] || req.story_decision : 'Waiting for parent' })]),
+          requestLine(req)])]) : null,
         el('p', { class: 'meta', text: 'Submitted ' + formatDate(r.created_at) + ' by ' + submitter }),
         actions
       ]),
@@ -398,10 +603,127 @@
       button.disabled = false;
       return showError('adminMsg', 'Could not update research: ' + error.message);
     }
-    item.status = status;
-    renderStats();
-    renderResearch();
+    loadAll();
   }
+
+  // ── Points queue ──
+  function renderPoints() {
+    const rows = $('pointsRows');
+    const shown = points.filter(e => pointsFilter === 'all' || e.status === pointsFilter);
+    if (!shown.length) {
+      rows.replaceChildren(el('tr', {}, [el('td', { class: 'empty', colspan: '5', text: pointsFilter === 'pending' ? 'No points waiting for review. 🎉' : 'Nothing here yet.' })]));
+      return;
+    }
+    rows.replaceChildren(...shown.map(e => {
+      const what = el('td', { class: 'wrap' }, [
+        el('strong', { text: actionLabels[e.action] || e.action }),
+        el('span', { class: 'sub', text: [e.description, e.challenge_name ? 'Challenge: ' + e.challenge_name : null, e.hours ? e.hours + ' hours' : null,
+          e.activity_date ? 'on ' + formatDate(e.activity_date + 'T00:00:00') : null].filter(Boolean).join(' · ') }),
+        e.reject_reason ? el('span', { class: 'sub', text: 'Reason: ' + e.reject_reason }) : null
+      ]);
+      const proof = el('td', { class: 'wrap' }, [
+        e.photoUrl ? el('a', { href: e.photoUrl, target: '_blank', rel: 'noopener', text: 'View photo ↗' }) : null,
+        e.proof_contact_name ? el('span', { class: 'sub', text: 'Adult: ' + e.proof_contact_name + ' (' + e.proof_contact_email + ')' }) : null,
+        e.story_id ? el('span', { class: 'sub', text: 'Story #' + e.story_id }) : null,
+        e.research_id ? el('span', { class: 'sub', text: 'Research #' + e.research_id }) : null
+      ]);
+      const input = el('input', { type: 'number', step: '1', value: e.action === 'volunteer_hours' && e.status === 'pending' ? '' : String(e.points),
+        placeholder: e.action === 'volunteer_hours' ? 'auto (cap)' : '', 'aria-label': 'Points' });
+      const value = () => input.value === '' ? null : Number(input.value);
+      const review = (button, decision, extra) => act(button, 'admin_review_points', Object.assign({ entry_id: e.id, decision, new_points: value(), reason: null }, extra));
+      const askReason = (button, decision, question) => {
+        const reason = prompt(question);
+        if (reason) review(button, decision, { reason, new_points: null });
+      };
+      const controls = el('td', { class: 'points' }, [input]);
+      if (e.status === 'pending' || e.status === 'rejected') controls.appendChild(el('button', { class: 'btn approve small', text: 'Approve', onclick: ev => review(ev.target, 'approve') }));
+      if (e.status === 'pending') controls.appendChild(el('button', { class: 'btn reject small', text: 'Reject', onclick: ev => askReason(ev.target, 'reject', 'Why is this being rejected? (The teen sees this.)') }));
+      if (e.status === 'approved') {
+        controls.appendChild(el('button', { class: 'btn small', text: 'Adjust', onclick: ev => review(ev.target, 'adjust') }));
+        controls.appendChild(el('button', { class: 'btn reject small', text: 'Remove', onclick: ev => askReason(ev.target, 'remove', 'Why are these points being removed? (The teen sees this.)') }));
+      }
+      return el('tr', {}, [
+        el('td', {}, [document.createTextNode((membersById[e.user_id] || {}).name || 'Unknown'), el('span', { class: 'sub', text: (membersById[e.user_id] || {}).email || '' }),
+          el('span', { class: 'sub', text: 'Logged ' + formatDate(e.created_at) })]),
+        what, proof,
+        el('td', {}, [el('span', { class: 'badge ' + e.status, text: statusNames[e.status] })]),
+        controls
+      ]);
+    }));
+  }
+
+  // ── Consent ──
+  function teenName(r) {
+    if (r.story_member_id) {
+      for (const s of stories) {
+        const m = s.members.find(x => x.id === r.story_member_id);
+        if (m) return memberLabel(m);
+      }
+    }
+    return r.teen_id && membersById[r.teen_id] ? membersById[r.teen_id].name : '—';
+  }
+  const storyIdOf = r => {
+    if (r.story_id) return r.story_id;
+    const s = stories.find(x => x.members.some(m => m.id === r.story_member_id));
+    return s ? s.id : null;
+  };
+  const itemLabel = r => r.kind === 'account' || r.what === 'account' ? 'Account'
+    : r.research_id ? 'Research #' + r.research_id : storyIdOf(r) ? 'Story #' + storyIdOf(r) : '—';
+
+  function renderConsent() {
+    const open = requests.filter(r => !r.decided_at && !r.closed);
+    $('openRequestRows').replaceChildren(...(open.length ? open.map(r => {
+      const expired = new Date(r.expires_at) < new Date();
+      return el('tr', {}, [
+        el('td', { text: formatDate(r.created_at) }),
+        el('td', {}, [document.createTextNode(teenName(r)), el('span', { class: 'sub', text: itemLabel(r) + (r.includes_photo ? ' + photo' : '') })]),
+        el('td', { text: r.parent_email }),
+        el('td', {}, [expired ? el('span', { class: 'badge removed', text: 'Expired' }) : document.createTextNode(formatDate(r.expires_at))]),
+        el('td', {}, [
+          expired ? null : el('button', { class: 'btn ghost small', text: 'Copy link', onclick: e => copyText(consentLink(r.token), e.target) }),
+          el('button', { class: 'btn ghost small', text: 'Resend', onclick: e => act(e.target, 'admin_resend_consent', { request_id: r.id }, 'Sent a new request. The old link no longer works.') })
+        ])
+      ]);
+    }) : [el('tr', {}, [el('td', { class: 'empty', colspan: '5', text: 'Nobody is waiting on a parent.' })])]));
+
+    const decisionNames = { approved: 'Approved', declined: 'Declined', withdrawn: 'Withdrawn', verified_by_admin: 'Verified by admin' };
+    const viaNames = { email_link: 'Email link', parent_account: 'Parent account', admin: 'Admin' };
+    $('recordRows').replaceChildren(...(records.length ? records.map(r => el('tr', {}, [
+      el('td', { text: formatDateTime(r.created_at) }),
+      el('td', { text: r.parent_email }),
+      el('td', { text: teenName(r) }),
+      el('td', { text: r.what[0].toUpperCase() + r.what.slice(1) }),
+      el('td', {}, [el('span', { class: 'badge ' + (r.decision === 'verified_by_admin' ? 'approved' : r.decision), text: decisionNames[r.decision] })]),
+      el('td', { text: viaNames[r.via] }),
+      el('td', { text: itemLabel(r) })
+    ])) : [el('tr', {}, [el('td', { class: 'empty', colspan: '7', text: 'No consent decisions yet.' })])]));
+
+    const kindNames = { parent_approval: 'Parent approval', approval_in_account: 'Approval waiting in account', story_member_added: 'Added to a story', consent_withdrawn: 'Consent withdrawn (to admins)' };
+    $('outboxRows').replaceChildren(...(outbox.length ? outbox.map(o => el('tr', {}, [
+      el('td', { text: formatDateTime(o.created_at) }),
+      el('td', { text: o.to_email }),
+      el('td', { text: kindNames[o.kind] || o.kind }),
+      el('td', {}, [o.sent_at ? el('span', { class: 'badge approved', text: 'Sent ' + formatDate(o.sent_at) })
+        : el('span', { class: 'badge pending', text: o.attempts ? 'Not sent (' + o.attempts + ' tries)' : 'Queued' }),
+        o.last_error && !o.sent_at ? el('span', { class: 'sub', text: o.last_error }) : null])
+    ])) : [el('tr', {}, [el('td', { class: 'empty', colspan: '4', text: 'No emails yet.' })])]));
+  }
+
+  $('sendEmailsBtn').addEventListener('click', async e => {
+    e.target.disabled = true;
+    $('sendEmailsMsg').textContent = 'Sending…';
+    try {
+      const res = await fetch('/api/send-emails', { method: 'POST' });
+      const out = await res.json();
+      $('sendEmailsMsg').textContent = out.configured === false
+        ? 'Email isn\'t set up yet (missing ' + out.missing.join(', ') + '). Copy approval links above instead.'
+        : 'Sent ' + out.sent + (out.failed ? ', ' + out.failed + ' failed' : '') + '.';
+    } catch (err) {
+      $('sendEmailsMsg').textContent = 'Could not reach the email sender (it only runs on Vercel).';
+    }
+    e.target.disabled = false;
+    loadAll();
+  });
 
   // ── Members ──
   function renderMembers() {
@@ -410,7 +732,7 @@
     rows.replaceChildren();
     const shown = members.filter(m => !q || [m.name, m.email, m.school].some(v => v && v.toLowerCase().includes(q)));
     if (!shown.length) {
-      rows.appendChild(el('tr', {}, [el('td', { class: 'empty', colspan: '6', text: q ? 'No members match your search.' : 'No members yet.' })]));
+      rows.appendChild(el('tr', {}, [el('td', { class: 'empty', colspan: '7', text: q ? 'No members match your search.' : 'No members yet.' })]));
       return;
     }
     shown.forEach(m => {
@@ -418,53 +740,54 @@
       const save = el('button', { class: 'btn small', text: 'Save' });
       save.addEventListener('click', () => savePoints(m, input, save));
       input.addEventListener('keydown', e => { if (e.key === 'Enter') savePoints(m, input, save); });
+      const consentBadge = { not_needed: 'approved', approved: 'approved', waiting: 'pending', declined: 'rejected', needs_birthdate: 'pending' }[m.consent_status];
       rows.appendChild(el('tr', {}, [
         el('td', {}, [document.createTextNode(m.name), m.is_admin ? el('span', { class: 'badge', text: 'Admin', style: 'margin-left:6px' }) : null]),
         el('td', { text: m.email || '' }),
         el('td', { text: m.school || '' }),
         el('td', { text: roleNames[m.role] || '' }),
+        el('td', {}, [el('span', { class: 'badge ' + consentBadge, text: accountConsentNames[m.consent_status] || '' })]),
         el('td', { text: formatDate(m.created_at) }),
         el('td', { class: 'points' }, [input, save])
       ]));
     });
   }
 
+  // Setting a total adds an "Adjustment" entry to the member's points history.
   async function savePoints(member, input, button) {
-    const points = Number(input.value);
-    if (!Number.isInteger(points) || points < 0) return showError('adminMsg', 'Points must be a whole number, 0 or more.');
+    const total = Number(input.value);
+    if (!Number.isInteger(total) || total < 0) return showError('adminMsg', 'Points must be a whole number, 0 or more.');
     button.disabled = true;
     button.textContent = 'Saving…';
-    const { error } = await db.rpc('admin_set_points', { member_id: member.id, new_points: points });
+    const { error } = await db.rpc('admin_set_points', { member_id: member.id, new_points: total });
     button.disabled = false;
     if (error) {
       button.textContent = 'Save';
       return showError('adminMsg', 'Could not save points: ' + error.message);
     }
     showError('adminMsg', '');
-    member.points = points;
+    member.points = total;
     button.textContent = 'Saved ✓';
     setTimeout(() => { button.textContent = 'Save'; }, 1500);
   }
 
   // ── Wiring ──
+  const tabs = ['stories', 'research', 'points', 'consent', 'members'];
   document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
-    $('storiesTab').hidden = tab.dataset.tab !== 'stories';
-    $('researchTab').hidden = tab.dataset.tab !== 'research';
-    $('membersTab').hidden = tab.dataset.tab !== 'members';
+    tabs.forEach(name => { $(name + 'Tab').hidden = tab.dataset.tab !== name; });
   }));
 
-  document.querySelectorAll('#storyFilters .chip').forEach(chip => chip.addEventListener('click', () => {
-    storyFilter = chip.dataset.status;
-    document.querySelectorAll('#storyFilters .chip').forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
-    renderStories();
-  }));
-
-  document.querySelectorAll('#researchFilters .chip').forEach(chip => chip.addEventListener('click', () => {
-    researchFilter = chip.dataset.status;
-    document.querySelectorAll('#researchFilters .chip').forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
-    renderResearch();
-  }));
+  // Filter chips: [chip group, setter, render]
+  [['storyFilters', v => { storyFilter = v; }, () => renderStories()],
+   ['researchFilters', v => { researchFilter = v; }, () => renderResearch()],
+   ['pointsFilters', v => { pointsFilter = v; }, () => renderPoints()]].forEach(([groupId, set, render]) => {
+    document.querySelectorAll('#' + groupId + ' .chip').forEach(chip => chip.addEventListener('click', () => {
+      set(chip.dataset.status);
+      document.querySelectorAll('#' + groupId + ' .chip').forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
+      render();
+    }));
+  });
 
   $('memberSearch').addEventListener('input', renderMembers);
 
