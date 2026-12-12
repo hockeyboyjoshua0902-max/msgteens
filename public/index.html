@@ -166,7 +166,7 @@
   (async () => {
     const box = document.getElementById('lbEntries');
     document.getElementById('lbMonth').textContent =
-      new Date().toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) + ' · Resets monthly';
+      new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'America/New_York' }) + ' · Resets monthly';
     const { data, error } = MSG.db ? await MSG.db.rpc('get_leaderboard', { max_rows: 5 }) : { error: true };
     box.removeAttribute('aria-busy');
     if (error || !data.length) {

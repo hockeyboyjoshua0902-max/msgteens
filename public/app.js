@@ -329,6 +329,11 @@
     return box;
   }
 
+  // Keep the footer year current without editing every page each January.
+  document.querySelectorAll('.footer-bottom').forEach(el => {
+    el.textContent = el.textContent.replace(/© \d{4}/, '© ' + new Date().getFullYear());
+  });
+
   window.MSG = {
     db,
     onAuth(fn) {
