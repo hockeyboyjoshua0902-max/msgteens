@@ -86,6 +86,19 @@
     <p><a class="btn-primary" href="join.html">Join and start earning →</a></p>
   </div>
 </section>
+
+<!-- Fundraisers: filled from get_fundraisers(); hidden until there is one -->
+<section class="section" id="fundraisers" hidden>
+  <div class="container narrow">
+    <div class="section-header">
+      <p class="eyebrow">Fundraisers</p>
+      <h2>Donate your points</h2>
+      <p>Teens can give their points to a fundraiser, and MSG Teens turns them into real dollars: <strong id="rateLine">100 points = $1</strong>. Donating never lowers a teen's leaderboard spot or badges.</p>
+    </div>
+    <div class="fundraisers" id="fundraiserList"></div>
+    <div class="section-footer"><a class="btn-primary" href="join.html#donateCard">Donate my points →</a></div>
+  </div>
+</section>
 </main>
 
 
@@ -141,10 +154,24 @@
     const rate = get('volunteer_hours').value;
     document.getElementById('hoursCap').textContent = 'Volunteer hours are capped at ' + cap + ' hours (' + cap * rate + ' points) a month.';
     document.getElementById('groupRule').textContent = 'Group stories: each member with an account gets the full ' + get('story_published').value + ' points.';
+    document.getElementById('rateLine').textContent = (get('points_per_dollar').value || 100) + ' points = $1';
     const badges = data.filter(r => r.kind === 'badge');
     if (badges.length) {
       document.getElementById('badgeRule').textContent = 'Badges at ' + badges.map(b => b.value + ' (' + b.label + ')').join(', ') + ' all-time points.';
     }
+  })();
+
+  // Open fundraisers first, then finished ones with what they raised.
+  (async () => {
+    if (!MSG.db) return;
+    const { data, error } = await MSG.db.rpc('get_fundraisers');
+    if (error || !data.length) { if (error) console.error(error); return; }
+    document.getElementById('fundraiserList').replaceChildren(...data.map(f => {
+      const card = MSG.fundraiserCard(f);
+      if (!f.active) card.insertBefore(MSG.make('p', 'ts-tag', 'Finished'), card.firstChild);
+      return card;
+    }));
+    document.getElementById('fundraisers').hidden = false;
   })();
 </script>
 </body>
