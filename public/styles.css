@@ -1,9 +1,9 @@
 /* MSG Teens — shared styles for every page */
 :root {
-  --blue: #0099CC;
-  --blue-dark: #007aaa;
-  --blue-light: #A3CEF1;
-  --blue-pale: #EBF6FC;
+  --blue: #1D1567;
+  --blue-dark: #120D45;
+  --blue-light: #92D7CF;
+  --blue-pale: #FFF9CD;
   --black: #111111;
   --grey: #8B8C89;
   --text: #444444;
@@ -96,10 +96,10 @@ nav {
 .btn-primary {
   background: var(--blue); color: var(--white); border: none;
   padding: 14px 32px;
-  box-shadow: 0 4px 16px rgba(0,153,204,0.3);
+  box-shadow: 0 4px 16px rgba(29,21,103,0.3);
   transition: transform 0.15s, box-shadow 0.15s;
 }
-.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,153,204,0.4); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(29,21,103,0.4); }
 .btn-secondary {
   border: 2px solid var(--black); color: var(--black); background: none;
   padding: 12px 28px; transition: background 0.15s, color 0.15s;
@@ -310,7 +310,7 @@ button.img-tile:focus-visible { outline: 3px solid var(--blue); outline-offset: 
 }
 .founder-avatar {
   width: 88px; height: 88px; border-radius: 50%; margin: 0 auto 20px;
-  background: var(--blue-light); color: #5B3FD4;
+  background: var(--blue-light); color: var(--blue);
   display: flex; align-items: center; justify-content: center;
   font-family: 'Playfair Display', serif; font-size: 32px; font-weight: 700;
 }
