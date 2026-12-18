@@ -152,7 +152,11 @@ nav {
   margin-bottom: 24px;
 }
 .hero h1 em { color: var(--blue); font-style: normal; }
-.hero-sub { font-size: 19px; color: #555; max-width: 540px; margin: 0 auto 40px; }
+.hero-tagline {
+  font-family: 'Playfair Display', serif; font-style: italic;
+  font-size: clamp(20px, 2.6vw, 26px); color: var(--black); margin-bottom: 16px;
+}
+.hero-sub { font-size: clamp(20px, 2.4vw, 24px); line-height: 1.5; color: #444; max-width: 680px; margin: 0 auto 40px; }
 .hero-btns { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
