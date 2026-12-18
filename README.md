@@ -12,8 +12,8 @@ All pages live in `public/` and share `styles.css` (look) and `app.js`
 | Submit a Story | `submit.html` |
 | Research (published research + "Add Research" form) | `research.html` |
 | About (our story, founders) | `about.html` |
-| Join (sign up / log in / my account, points, Log my impact, parent approvals) | `join.html` |
-| How Points Work | `points.html` |
+| Join (sign up / log in / my account, points, Donate my points, Log my impact, parent approvals) | `join.html` |
+| How Points Work (rules, limits, fundraisers) | `points.html` |
 | Parent approval (link from the approval email) | `consent.html` |
 | Teen profile (first name + last initial, points, stories) | `profile.html` |
 | Admin panel | `admin.html` |
@@ -60,6 +60,16 @@ which the page loads.
 - **Parent accounts:** a Parent / Guardian account whose email matches the
   parent email a teen gave can link with the code on the teen's Account page,
   and approve or remove things under "My teen's approvals".
+- **Fundraisers (donating points):** teens donate points to a fundraiser on
+  their Account page ("Donate my points"); MSG Teens turns them into dollars at
+  `points_settings.points_per_dollar` (100 points = $1 to start). Donations are
+  kept in `point_donations`, separate from `points_entries`, so they never lower
+  the leaderboard, all-time total or badges; they only use up the points
+  "available to donate". Create, close and track fundraisers in the admin panel
+  → **Fundraisers** tab, which shows each one's dollars, and what's still owed
+  once you record what you've paid. Open and finished fundraisers are listed on
+  How Points Work. The dollars are a promise from MSG Teens (or a sponsor), so
+  only open a fundraiser you can pay out.
 - **Withdrawing consent:** the approval page and parent accounts have "Remove
   my teen's story or photo"; it hides it right away and emails admins. Every
   decision is stored in `consent_records` (admin panel → Consent tab).

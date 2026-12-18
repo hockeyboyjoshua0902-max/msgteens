@@ -703,7 +703,8 @@ insert into public.points_settings (key, kind, label, value, shown_as, note, sor
   ('volunteer_hours_monthly_cap', 'limit', 'Volunteer hours that can earn points each month', 20, null, null, 100),
   ('badge_bronze', 'badge', 'Bronze badge', 50, null, null, 200),
   ('badge_silver', 'badge', 'Silver badge', 100, null, null, 210),
-  ('badge_gold',   'badge', 'Gold badge', 250, null, null, 220)
+  ('badge_gold',   'badge', 'Gold badge', 250, null, null, 220),
+  ('points_per_dollar', 'limit', 'Points donated to a fundraiser for every $1', 100, null, null, 300)
 on conflict (key) do nothing;
 
 alter table public.points_settings enable row level security;
@@ -2459,6 +2460,175 @@ create policy "Admins can view impact photos"
   using (bucket_id = 'impact-photos' and (select public.is_admin()));
 
 -- ─────────────────────────────────────────────
+-- FUNDRAISERS: teens donate points to a fundraiser and MSG Teens turns them
+-- into dollars (points_settings.points_per_dollar, 100 points = $1 to start).
+-- Donations live in their own table, not in points_entries, so donating never
+-- lowers the leaderboard, all-time total or badges: it only uses up the
+-- points "available to donate" (all-time approved points minus donated).
+-- Admins create fundraisers and record what was actually paid (admin.html).
+-- ─────────────────────────────────────────────
+create table if not exists public.fundraisers (
+  id           bigint generated always as identity primary key,
+  created_at   timestamptz not null default now(),
+  name         text not null check (char_length(name) between 1 and 200),
+  description  text check (char_length(description) <= 2000),
+  goal_dollars integer check (goal_dollars > 0),
+  active       boolean not null default true,
+  paid_dollars numeric(10, 2) not null default 0 check (paid_dollars >= 0)
+);
+
+create table if not exists public.point_donations (
+  id            bigint generated always as identity primary key,
+  created_at    timestamptz not null default now(),
+  user_id       uuid not null references public.profiles (id) on delete cascade,
+  fundraiser_id bigint not null references public.fundraisers (id) on delete restrict,
+  points        integer not null check (points > 0)
+);
+
+create index if not exists point_donations_user_id_idx on public.point_donations (user_id);
+create index if not exists point_donations_fundraiser_id_idx on public.point_donations (fundraiser_id);
+
+-- The public reads fundraisers through get_fundraisers(); donations are made
+-- only through donate_points(), which checks the balance.
+alter table public.fundraisers enable row level security;
+alter table public.point_donations enable row level security;
+revoke all on public.fundraisers from anon, authenticated;
+revoke all on public.point_donations from anon, authenticated;
+grant select on public.fundraisers to authenticated;
+grant select on public.point_donations to authenticated;
+
+drop policy if exists "Admins can view fundraisers" on public.fundraisers;
+create policy "Admins can view fundraisers"
+  on public.fundraisers for select to authenticated
+  using ((select public.is_admin()));
+
+drop policy if exists "Users can view their own donations" on public.point_donations;
+create policy "Users can view their own donations"
+  on public.point_donations for select to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists "Admins can view all donations" on public.point_donations;
+create policy "Admins can view all donations"
+  on public.point_donations for select to authenticated
+  using ((select public.is_admin()));
+
+-- Points a member has donated in total.
+create or replace function public.points_donated(member_id uuid)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(points), 0)::integer from public.point_donations where user_id = member_id;
+$$;
+
+revoke all on function public.points_donated(uuid) from public, anon, authenticated;
+
+-- Public (How Points Work page, Account page): fundraisers with their totals.
+-- Never says who donated.
+create or replace function public.get_fundraisers()
+returns table (id bigint, name text, description text, goal_dollars integer, active boolean,
+               points_donated integer, dollars_raised numeric, donors integer)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select f.id, f.name, f.description, f.goal_dollars, f.active,
+         coalesce(sum(d.points), 0)::integer,
+         round(coalesce(sum(d.points), 0)::numeric / greatest(public.points_value('points_per_dollar'), 1), 2),
+         count(distinct d.user_id)::integer
+  from public.fundraisers f
+  left join public.point_donations d on d.fundraiser_id = f.id
+  group by f.id
+  order by f.active desc, f.created_at desc;
+$$;
+
+revoke all on function public.get_fundraisers() from public;
+grant execute on function public.get_fundraisers() to anon, authenticated;
+
+-- Donate some of my available points to an active fundraiser. Only accounts
+-- that can earn points (cleared Teen accounts) can donate.
+create or replace function public.donate_points(fundraiser_id bigint, points integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+  v_available integer;
+begin
+  if not public.can_earn_points(v_user) then
+    raise exception 'Only approved Teen accounts can donate points';
+  end if;
+  if points is null or points < 1 then
+    raise exception 'Enter how many points to donate';
+  end if;
+  if not exists (select 1 from public.fundraisers f where f.id = donate_points.fundraiser_id and f.active) then
+    raise exception 'That fundraiser isn''t taking donations';
+  end if;
+  -- One donation at a time per member, so the balance can't be spent twice.
+  perform 1 from public.profiles p where p.id = v_user for update;
+  v_available := public.points_total(v_user, null) - public.points_donated(v_user);
+  if points > v_available then
+    raise exception 'You have % points available to donate', greatest(v_available, 0);
+  end if;
+  insert into public.point_donations (user_id, fundraiser_id, points)
+  values (v_user, donate_points.fundraiser_id, donate_points.points);
+  return jsonb_build_object('points_available', v_available - points);
+end;
+$$;
+
+revoke all on function public.donate_points(bigint, integer) from public, anon;
+grant execute on function public.donate_points(bigint, integer) to authenticated;
+
+-- Admin panel: create (fundraiser_id null) or edit a fundraiser, including
+-- closing it and recording how many dollars were actually paid out.
+create or replace function public.admin_save_fundraiser(fundraiser_id bigint, name text, description text,
+                                                        goal_dollars integer, active boolean, paid_dollars numeric)
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id bigint;
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can do this' using errcode = '42501';
+  end if;
+  name := nullif(trim(name), '');
+  if name is null then
+    raise exception 'Please give the fundraiser a name';
+  end if;
+  if fundraiser_id is null then
+    insert into public.fundraisers (name, description, goal_dollars, active, paid_dollars)
+    values (left(name, 200), left(nullif(trim(description), ''), 2000), goal_dollars,
+            coalesce(active, true), coalesce(paid_dollars, 0))
+    returning id into v_id;
+  else
+    update public.fundraisers f
+       set name = left(admin_save_fundraiser.name, 200),
+           description = left(nullif(trim(admin_save_fundraiser.description), ''), 2000),
+           goal_dollars = admin_save_fundraiser.goal_dollars,
+           active = coalesce(admin_save_fundraiser.active, f.active),
+           paid_dollars = coalesce(admin_save_fundraiser.paid_dollars, f.paid_dollars)
+     where f.id = fundraiser_id
+    returning f.id into v_id;
+    if v_id is null then
+      raise exception 'Fundraiser % not found', fundraiser_id;
+    end if;
+  end if;
+  return v_id;
+end;
+$$;
+
+revoke all on function public.admin_save_fundraiser(bigint, text, text, integer, boolean, numeric) from public, anon;
+grant execute on function public.admin_save_fundraiser(bigint, text, text, integer, boolean, numeric) to authenticated;
+
+-- ─────────────────────────────────────────────
 -- MY ACCOUNT (join.html and the submit/research pages): everything the
 -- signed-in user's own pages need in one call. Never includes the birthdate.
 -- ─────────────────────────────────────────────
@@ -2482,6 +2652,8 @@ as $$
     'can_earn_points', public.can_earn_points(p.id),
     'points_all_time', public.points_total(p.id, null),
     'points_this_month', public.points_total(p.id, public.month_start()),
+    'points_donated', public.points_donated(p.id),
+    'points_available', greatest(public.points_total(p.id, null) - public.points_donated(p.id), 0),
     'request_sent_at', (select max(c.created_at) from public.consent_requests c
                         where c.kind = 'account' and c.teen_id = p.id),
     'linked_teens', (select coalesce(jsonb_agg(public.short_name(t.name)), '[]'::jsonb)

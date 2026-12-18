@@ -334,6 +334,27 @@
     el.textContent = el.textContent.replace(/© \d{4}/, '© ' + new Date().getFullYear());
   });
 
+  // ── Fundraisers (How Points Work page and the Account page) ──
+  // A fundraiser from get_fundraisers(): name, description, dollars raised
+  // and a progress bar when it has a goal. Admin-written text: textContent only.
+  const dollars = n => '$' + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function fundraiserCard(f) {
+    const card = make('div', 'fundraiser');
+    card.appendChild(make('h3', null, f.name));
+    if (f.description) card.appendChild(make('p', 'fr-desc', f.description));
+    card.appendChild(make('p', 'fr-raised', dollars(f.dollars_raised) + ' raised'
+      + (f.goal_dollars ? ' of ' + dollars(f.goal_dollars) : '')
+      + ' · ' + f.points_donated.toLocaleString() + ' points from ' + f.donors + (f.donors === 1 ? ' teen' : ' teens')));
+    if (f.goal_dollars) {
+      const bar = make('div', 'fr-bar');
+      const fill = make('span');
+      fill.style.width = Math.min(100, (f.dollars_raised / f.goal_dollars) * 100) + '%';
+      bar.appendChild(fill);
+      card.appendChild(bar);
+    }
+    return card;
+  }
+
   window.MSG = {
     db,
     onAuth(fn) {
@@ -344,6 +365,8 @@
     account,
     sendQueuedEmails,
     consentCard,
+    fundraiserCard,
+    dollars,
     make
   };
 })();

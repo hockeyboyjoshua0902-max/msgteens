@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>MSG Teens Admin</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/logo.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -44,7 +44,7 @@
   .center-card p { color: #555; }
 
   .login-form { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; text-align: left; }
-  input[type=email], input[type=password], input[type=number], input[type=search] {
+  input[type=email], input[type=password], input[type=number], input[type=search], input[type=text] {
     padding: 11px 14px; border: 2px solid var(--blue-light); border-radius: 10px; outline: none; background: var(--white);
   }
   input:focus { border-color: var(--blue); }
@@ -166,6 +166,7 @@
       <button class="tab" role="tab" data-tab="stories" aria-selected="true">Stories</button>
       <button class="tab" role="tab" data-tab="research" aria-selected="false">Research <span id="researchPendingCount"></span></button>
       <button class="tab" role="tab" data-tab="points" aria-selected="false">Points <span id="pointsPendingCount"></span></button>
+      <button class="tab" role="tab" data-tab="fundraisers" aria-selected="false">Fundraisers</button>
       <button class="tab" role="tab" data-tab="consent" aria-selected="false">Consent</button>
       <button class="tab" role="tab" data-tab="members" aria-selected="false">Members</button>
     </div>
@@ -208,6 +209,19 @@
           <table>
             <thead><tr><th>Member</th><th>What</th><th>Proof</th><th>Status</th><th>Points</th></tr></thead>
             <tbody id="pointsRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="fundraisersTab" hidden>
+      <div class="card">
+        <h2 class="section-title">Fundraisers</h2>
+        <p class="meta">Teens donate points on their Account page; <span id="rateNote">100 points = $1</span> (change it in Supabase → points_settings → points_per_dollar). "Owed" is what donated points are worth minus what you've recorded as paid. Close a fundraiser to stop new donations.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fundraiser</th><th>Goal ($)</th><th>Donated</th><th>Paid ($)</th><th>Open</th><th></th></tr></thead>
+            <tbody id="fundraiserRows"></tbody>
           </table>
         </div>
       </div>
@@ -280,6 +294,8 @@
   let requests = [];
   let records = [];
   let outbox = [];
+  let fundraisers = [];
+  let pointsPerDollar = 100;
   let membersById = {};
 
   // Build elements with textContent only: stories are visitor-written, so never use innerHTML.
@@ -356,16 +372,19 @@
   // ── Data ──
   async function loadAll() {
     showError('adminMsg', '');
-    const [storyRes, memberRes, researchRes, pointsRes, requestRes, recordRes, outboxRes] = await Promise.all([
+    const [storyRes, memberRes, researchRes, pointsRes, requestRes, recordRes, outboxRes, fundRes, fundTotalsRes, rulesRes] = await Promise.all([
       db.from('stories').select('*, submitter:profiles!stories_user_id_fkey(name, email), members:story_members!story_members_story_id_fkey(*)').order('created_at', { ascending: false }),
       db.from('profiles').select('id, name, email, school, role, points, is_admin, created_at, consent_status').order('created_at', { ascending: false }),
       db.from('research').select('*, submitter:profiles!research_user_id_fkey(name, email)').order('created_at', { ascending: false }),
       db.from('points_entries').select('*').order('created_at', { ascending: false }).limit(1000),
       db.from('consent_requests').select('*').order('created_at', { ascending: false }),
       db.from('consent_records').select('*').order('created_at', { ascending: false }).limit(500),
-      db.from('email_outbox').select('id, created_at, to_email, kind, data, sent_at, attempts, last_error').order('created_at', { ascending: false }).limit(200)
+      db.from('email_outbox').select('id, created_at, to_email, kind, data, sent_at, attempts, last_error').order('created_at', { ascending: false }).limit(200),
+      db.from('fundraisers').select('*').order('created_at', { ascending: false }),
+      db.rpc('get_fundraisers'),
+      db.rpc('get_points_settings')
     ]);
-    const loadError = [storyRes, memberRes, researchRes, pointsRes, requestRes, recordRes, outboxRes].map(r => r.error).find(Boolean);
+    const loadError = [storyRes, memberRes, researchRes, pointsRes, requestRes, recordRes, outboxRes, fundRes, fundTotalsRes, rulesRes].map(r => r.error).find(Boolean);
     if (loadError) {
       console.error(loadError);
       return showError('adminMsg', 'Could not load data: ' + loadError.message + ' (did you re-run supabase/schema.sql?)');
@@ -377,6 +396,9 @@
     requests = requestRes.data;
     records = recordRes.data;
     outbox = outboxRes.data;
+    const totals = Object.fromEntries(fundTotalsRes.data.map(f => [f.id, f]));
+    fundraisers = fundRes.data.map(f => Object.assign({}, totals[f.id], f));
+    pointsPerDollar = (rulesRes.data.find(r => r.key === 'points_per_dollar') || {}).value || 100;
     membersById = Object.fromEntries(members.map(m => [m.id, m]));
     stories.forEach(s => s.members.sort((a, b) => a.id - b.id));
 
@@ -390,6 +412,7 @@
     renderResearch();
     renderPoints();
     renderConsent();
+    renderFundraisers();
     renderMembers();
   }
 
@@ -652,6 +675,40 @@
     }));
   }
 
+  // ── Fundraisers ──
+  // One editable row per fundraiser, plus an empty row at the top to add one.
+  const money = n => '$' + Number(n || 0).toFixed(2);
+  function renderFundraisers() {
+    $('rateNote').textContent = pointsPerDollar + ' points = $1';
+    $('fundraiserRows').replaceChildren(fundraiserRow(null), ...fundraisers.map(fundraiserRow));
+  }
+
+  function fundraiserRow(f) {
+    const name = el('input', { type: 'text', value: f ? f.name : '', placeholder: 'New fundraiser name', maxlength: '200', 'aria-label': 'Name' });
+    const desc = el('input', { type: 'text', value: f && f.description ? f.description : '', placeholder: 'Short description (optional)', maxlength: '2000', 'aria-label': 'Description' });
+    const goal = el('input', { type: 'number', min: '1', step: '1', value: f && f.goal_dollars ? String(f.goal_dollars) : '', placeholder: 'none', 'aria-label': 'Goal in dollars' });
+    const paid = el('input', { type: 'number', min: '0', step: '0.01', value: f ? String(f.paid_dollars) : '0', 'aria-label': 'Dollars paid' });
+    const open = el('input', { type: 'checkbox', 'aria-label': 'Open for donations' });
+    open.checked = f ? f.active : true;
+    [name, desc].forEach(i => { i.style.width = '100%'; i.style.minWidth = '220px'; });
+    desc.style.marginTop = '6px';
+    [goal, paid].forEach(i => { i.style.width = '90px'; });
+    const save = el('button', { class: 'btn small', text: f ? 'Save' : 'Add', onclick: e => act(e.target, 'admin_save_fundraiser', {
+      fundraiser_id: f ? f.id : null, name: name.value, description: desc.value,
+      goal_dollars: goal.value === '' ? null : Number(goal.value), active: open.checked, paid_dollars: Number(paid.value || 0)
+    }) });
+    const owed = f ? Math.max(0, f.dollars_raised - f.paid_dollars) : 0;
+    return el('tr', {}, [
+      el('td', { class: 'wrap' }, [name, desc]),
+      el('td', {}, [goal]),
+      el('td', {}, f ? [el('strong', { text: money(f.dollars_raised) }),
+        el('span', { class: 'sub', text: f.points_donated + ' points · ' + f.donors + (f.donors === 1 ? ' teen' : ' teens') })] : []),
+      el('td', {}, [paid, f && owed > 0 ? el('span', { class: 'sub', text: 'Owed ' + money(owed) }) : null]),
+      el('td', {}, [open]),
+      el('td', {}, [save])
+    ]);
+  }
+
   // ── Consent ──
   function teenName(r) {
     if (r.story_member_id) {
@@ -772,7 +829,7 @@
   }
 
   // ── Wiring ──
-  const tabs = ['stories', 'research', 'points', 'consent', 'members'];
+  const tabs = ['stories', 'research', 'points', 'fundraisers', 'consent', 'members'];
   document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
     tabs.forEach(name => { $(name + 'Tab').hidden = tab.dataset.tab !== name; });
