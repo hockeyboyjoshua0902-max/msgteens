@@ -355,6 +355,24 @@
     return card;
   }
 
+  // A partner charity from get_charity_partners(): name, description, website
+  // link and the dollars approved so far. Admin-written: textContent only, and
+  // only http(s) links.
+  function partnerCard(c) {
+    const card = make('div', 'fundraiser partner');
+    card.appendChild(make('p', 'ts-tag', 'Partner charity'));
+    card.appendChild(make('h3', null, c.name));
+    if (c.description) card.appendChild(make('p', 'fr-desc', c.description));
+    if (c.website && /^https?:\/\//i.test(c.website)) {
+      const link = make('a', 'fr-link', 'Visit their website ↗');
+      Object.assign(link, { href: c.website, target: '_blank', rel: 'noopener noreferrer' });
+      card.appendChild(link);
+    }
+    card.appendChild(make('p', 'fr-raised', dollars(c.dollars_raised) + ' given by MSG Teens members'
+      + ' · ' + c.points_donated.toLocaleString() + ' points from ' + c.donors + (c.donors === 1 ? ' teen' : ' teens')));
+    return card;
+  }
+
   window.MSG = {
     db,
     onAuth(fn) {
@@ -366,6 +384,7 @@
     sendQueuedEmails,
     consentCard,
     fundraiserCard,
+    partnerCard,
     dollars,
     make
   };

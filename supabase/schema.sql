@@ -765,7 +765,8 @@ create table if not exists public.email_outbox (
   created_at      timestamptz not null default now(),
   to_email        text not null,
   kind            text not null check (kind in ('parent_approval', 'approval_in_account',
-                                                'story_member_added', 'consent_withdrawn')),
+                                                'story_member_added', 'consent_withdrawn',
+                                                'donation_to_review')),
   data            jsonb not null default '{}'::jsonb,
   sent_at         timestamptz,
   attempts        integer not null default 0,
@@ -774,6 +775,12 @@ create table if not exists public.email_outbox (
 );
 
 create index if not exists email_outbox_unsent_idx on public.email_outbox (id) where sent_at is null;
+
+-- Upgrade older tables to the current list of email kinds.
+alter table public.email_outbox drop constraint if exists email_outbox_kind_check;
+alter table public.email_outbox add constraint email_outbox_kind_check
+  check (kind in ('parent_approval', 'approval_in_account', 'story_member_added', 'consent_withdrawn',
+                  'donation_to_review'));
 
 alter table public.email_outbox enable row level security;
 revoke all on public.email_outbox from anon, authenticated;
@@ -2488,6 +2495,41 @@ create table if not exists public.point_donations (
 create index if not exists point_donations_user_id_idx on public.point_donations (user_id);
 create index if not exists point_donations_fundraiser_id_idx on public.point_donations (fundraiser_id);
 
+-- CHARITY PARTNERS: teens can only donate to charities MSG Teens partners
+-- with. Admins add them in the admin panel (Partners tab). A donation to a
+-- partner starts as 'pending' and goes through the admin panel (Donations
+-- tab): an admin approves it (then MSG Teens owes the charity that money) or
+-- declines it (the points go back to the teen). Contact details are private
+-- to admins; the public reads partners through get_charity_partners().
+create table if not exists public.charity_partners (
+  id            bigint generated always as identity primary key,
+  created_at    timestamptz not null default now(),
+  name          text not null check (char_length(name) between 1 and 200),
+  description   text check (char_length(description) <= 2000),
+  website       text check (char_length(website) <= 500 and website ~* '^https?://'),
+  contact_name  text check (char_length(contact_name) <= 200),
+  contact_email text check (char_length(contact_email) <= 320),
+  active        boolean not null default true,
+  paid_dollars  numeric(10, 2) not null default 0 check (paid_dollars >= 0)
+);
+
+-- A donation goes to exactly one fundraiser or one partner charity.
+-- Fundraiser donations are approved right away (as before); partner
+-- donations wait for an admin. Declined donations don't count anywhere.
+alter table public.point_donations
+  add column if not exists charity_id  bigint references public.charity_partners (id) on delete restrict,
+  add column if not exists status      text not null default 'approved' check (status in ('pending', 'approved', 'declined')),
+  add column if not exists decided_at  timestamptz,
+  add column if not exists decided_by  uuid references public.profiles (id) on delete set null,
+  add column if not exists admin_note  text check (char_length(admin_note) <= 1000);
+alter table public.point_donations alter column fundraiser_id drop not null;
+alter table public.point_donations drop constraint if exists point_donations_one_target;
+alter table public.point_donations add constraint point_donations_one_target
+  check (num_nonnulls(fundraiser_id, charity_id) = 1);
+
+create index if not exists point_donations_charity_id_idx on public.point_donations (charity_id);
+create index if not exists point_donations_pending_idx on public.point_donations (id) where status = 'pending';
+
 -- The public reads fundraisers through get_fundraisers(); donations are made
 -- only through donate_points(), which checks the balance.
 alter table public.fundraisers enable row level security;
@@ -2496,6 +2538,15 @@ revoke all on public.fundraisers from anon, authenticated;
 revoke all on public.point_donations from anon, authenticated;
 grant select on public.fundraisers to authenticated;
 grant select on public.point_donations to authenticated;
+
+alter table public.charity_partners enable row level security;
+revoke all on public.charity_partners from anon, authenticated;
+grant select on public.charity_partners to authenticated;
+
+drop policy if exists "Admins can view charity partners" on public.charity_partners;
+create policy "Admins can view charity partners"
+  on public.charity_partners for select to authenticated
+  using ((select public.is_admin()));
 
 drop policy if exists "Admins can view fundraisers" on public.fundraisers;
 create policy "Admins can view fundraisers"
@@ -2520,7 +2571,10 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(sum(points), 0)::integer from public.point_donations where user_id = member_id;
+  -- Pending donations are held (they can't be spent twice); declined ones
+  -- give the points back.
+  select coalesce(sum(points), 0)::integer from public.point_donations
+  where user_id = member_id and status <> 'declined';
 $$;
 
 revoke all on function public.points_donated(uuid) from public, anon, authenticated;
@@ -2540,7 +2594,7 @@ as $$
          round(coalesce(sum(d.points), 0)::numeric / greatest(public.points_value('points_per_dollar'), 1), 2),
          count(distinct d.user_id)::integer
   from public.fundraisers f
-  left join public.point_donations d on d.fundraiser_id = f.id
+  left join public.point_donations d on d.fundraiser_id = f.id and d.status = 'approved'
   group by f.id
   order by f.active desc, f.created_at desc;
 $$;
@@ -2627,6 +2681,161 @@ $$;
 
 revoke all on function public.admin_save_fundraiser(bigint, text, text, integer, boolean, numeric) from public, anon;
 grant execute on function public.admin_save_fundraiser(bigint, text, text, integer, boolean, numeric) to authenticated;
+
+-- Public (How Points Work page, Account page): open partner charities first,
+-- with the dollars approved for each. Never says who donated and never
+-- shows the private contact details.
+create or replace function public.get_charity_partners()
+returns table (id bigint, name text, description text, website text, active boolean,
+               points_donated integer, dollars_raised numeric, donors integer)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id, c.name, c.description, c.website, c.active,
+         coalesce(sum(d.points), 0)::integer,
+         round(coalesce(sum(d.points), 0)::numeric / greatest(public.points_value('points_per_dollar'), 1), 2),
+         count(distinct d.user_id)::integer
+  from public.charity_partners c
+  left join public.point_donations d on d.charity_id = c.id and d.status = 'approved'
+  group by c.id
+  order by c.active desc, c.name;
+$$;
+
+revoke all on function public.get_charity_partners() from public;
+grant execute on function public.get_charity_partners() to anon, authenticated;
+
+-- Donate some of my available points to one of our partner charities. The
+-- points are held right away; an admin approves or declines the donation.
+create or replace function public.donate_to_charity(charity_id bigint, points integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+  v_available integer;
+  v_charity text;
+  v_id bigint;
+begin
+  if not public.can_earn_points(v_user) then
+    raise exception 'Only approved Teen accounts can donate points';
+  end if;
+  if points is null or points < 1 then
+    raise exception 'Enter how many points to donate';
+  end if;
+  select c.name into v_charity from public.charity_partners c
+   where c.id = donate_to_charity.charity_id and c.active;
+  if v_charity is null then
+    raise exception 'That charity isn''t one of our partners taking donations right now';
+  end if;
+  -- One donation at a time per member, so the balance can't be spent twice.
+  perform 1 from public.profiles p where p.id = v_user for update;
+  v_available := public.points_total(v_user, null) - public.points_donated(v_user);
+  if points > v_available then
+    raise exception 'You have % points available to donate', greatest(v_available, 0);
+  end if;
+  insert into public.point_donations (user_id, charity_id, points, status)
+  values (v_user, donate_to_charity.charity_id, donate_to_charity.points, 'pending')
+  returning id into v_id;
+  perform public.notify_admins('donation_to_review', jsonb_build_object(
+    'donation_id', v_id, 'charity', v_charity, 'points', points,
+    'dollars', round(points::numeric / greatest(public.points_value('points_per_dollar'), 1), 2),
+    'teen_name', (select public.short_name(p.name) from public.profiles p where p.id = v_user)));
+  return jsonb_build_object('points_available', v_available - points, 'donation_id', v_id);
+end;
+$$;
+
+revoke all on function public.donate_to_charity(bigint, integer) from public, anon;
+grant execute on function public.donate_to_charity(bigint, integer) to authenticated;
+
+-- Admin panel: approve or decline a pending donation to a partner charity.
+-- Declining gives the points back to the teen; the note is shown to them.
+create or replace function public.admin_review_donation(donation_id bigint, decision text, note text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can do this' using errcode = '42501';
+  end if;
+  if decision not in ('approve', 'decline') then
+    raise exception 'Decision must be approve or decline';
+  end if;
+  update public.point_donations d
+     set status = case decision when 'approve' then 'approved' else 'declined' end,
+         decided_at = now(),
+         decided_by = (select auth.uid()),
+         admin_note = left(nullif(trim(note), ''), 1000)
+   where d.id = donation_id and d.status = 'pending' and d.charity_id is not null;
+  if not found then
+    raise exception 'That donation isn''t waiting for review';
+  end if;
+end;
+$$;
+
+revoke all on function public.admin_review_donation(bigint, text, text) from public, anon;
+grant execute on function public.admin_review_donation(bigint, text, text) to authenticated;
+
+-- Admin panel: add (charity_id null) or edit a partner charity, including
+-- closing it to new donations and recording how many dollars were paid to it.
+create or replace function public.admin_save_charity(charity_id bigint, name text, description text, website text,
+                                                     contact_name text, contact_email text,
+                                                     active boolean, paid_dollars numeric)
+returns bigint
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id bigint;
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can do this' using errcode = '42501';
+  end if;
+  name := left(nullif(trim(name), ''), 200);
+  description := left(nullif(trim(description), ''), 2000);
+  website := nullif(trim(website), '');
+  contact_name := left(nullif(trim(contact_name), ''), 200);
+  contact_email := left(lower(nullif(trim(contact_email), '')), 320);
+  if name is null then
+    raise exception 'Please give the charity a name';
+  end if;
+  if website is not null and website !~* '^https?://' then
+    website := 'https://' || website;
+  end if;
+  if char_length(website) > 500 then
+    raise exception 'That website address is too long';
+  end if;
+  if charity_id is null then
+    insert into public.charity_partners (name, description, website, contact_name, contact_email, active, paid_dollars)
+    values (name, description, website, contact_name, contact_email, coalesce(active, true), coalesce(paid_dollars, 0))
+    returning id into v_id;
+  else
+    update public.charity_partners c
+       set name = admin_save_charity.name,
+           description = admin_save_charity.description,
+           website = admin_save_charity.website,
+           contact_name = admin_save_charity.contact_name,
+           contact_email = admin_save_charity.contact_email,
+           active = coalesce(admin_save_charity.active, c.active),
+           paid_dollars = coalesce(admin_save_charity.paid_dollars, c.paid_dollars)
+     where c.id = charity_id
+    returning c.id into v_id;
+    if v_id is null then
+      raise exception 'Charity % not found', charity_id;
+    end if;
+  end if;
+  return v_id;
+end;
+$$;
+
+revoke all on function public.admin_save_charity(bigint, text, text, text, text, text, boolean, numeric) from public, anon;
+grant execute on function public.admin_save_charity(bigint, text, text, text, text, text, boolean, numeric) to authenticated;
 
 -- ─────────────────────────────────────────────
 -- MY ACCOUNT (join.html and the submit/research pages): everything the

@@ -80,6 +80,15 @@ function compose(email) {
       buttons: [['Open admin panel', site + '/admin.html']]
     };
   }
+  if (email.kind === 'donation_to_review') {
+    return {
+      subject: 'MSG Teens: a donation to ' + (d.charity || 'a partner charity') + ' needs your review',
+      paragraphs: [(d.teen_name || 'A teen') + ' donated ' + d.points + ' points ($' + Number(d.dollars || 0).toFixed(2) + ') to '
+        + (d.charity || 'one of our partner charities') + '.',
+        'Their points are on hold. Approve it to add it to what MSG Teens owes the charity, or decline it to give the points back.'],
+      buttons: [['Review donations', site + '/admin.html#donations']]
+    };
+  }
   throw new Error('Unknown email kind ' + email.kind);
 }
 

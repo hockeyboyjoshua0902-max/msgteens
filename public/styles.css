@@ -502,6 +502,9 @@ button.img-tile:focus-visible { outline: 3px solid var(--blue); outline-offset: 
 .fr-bar { height: 8px; border-radius: 50px; background: var(--blue-pale); overflow: hidden; }
 .fr-bar span { display: block; height: 100%; background: var(--blue); border-radius: inherit; }
 .fundraiser .inline-form { margin-top: 6px; }
+.fr-link { font-size: 14px; font-weight: 600; color: var(--blue); }
+.fundraisers-head { font-family: 'Playfair Display', serif; font-size: 20px; margin: 8px 0 -4px; }
+.my-donations { margin-top: 18px; }
 .fundraiser .inline-form .why { font-size: 14px; color: var(--grey); min-width: 60px; }
 .link-code { font-family: monospace; font-size: 22px; letter-spacing: 0.15em; background: var(--blue-pale); padding: 6px 14px; border-radius: 8px; }
 .approval { border: 2px solid var(--blue-pale); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
