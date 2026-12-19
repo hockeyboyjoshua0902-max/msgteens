@@ -65,24 +65,24 @@ which the page loads.
   `points_settings.points_per_dollar` (100 points = $1 to start). Donations are
   kept in `point_donations`, separate from `points_entries`, so they never lower
   the leaderboard, all-time total or badges; they only use up the points
-  "available to donate". Create, close and track fundraisers in the admin panel
-  → **Fundraisers** tab, which shows each one's dollars, and what's still owed
-  once you record what you've paid. Open and finished fundraisers are listed on
+  "available to donate". Open and finished fundraisers are listed on
   How Points Work. The dollars are a promise from MSG Teens (or a sponsor), so
   only open a fundraiser you can pay out.
 - **Partner charities (donating points to a charity):** teens can only donate
-  to charities you've added in the admin panel → **Partners** tab (name,
-  description, website, and a private contact). They can give any number of
-  points they have available, at the same `points_per_dollar` rate. Every
-  donation to a partner comes through you: it starts as "Needs review" in the
-  admin panel → **Donations** tab (admins also get a "donation to review"
-  email), and the teen's points are held. **Approve** adds it to what MSG
-  Teens owes that charity; **Decline** gives the points back with your reason.
-  The Donations tab filters by status and by partner; the Partners tab shows
-  each charity's approved dollars, what's waiting, and what's owed once you
-  record what you've paid. Untick "Open" to stop new donations to a charity.
-  Partners are listed (without contact details or donor names) on How Points
-  Work and the Account page.
+  to charities you've added (name, description, website, and a private
+  contact). They can give any number of points they have available, at the
+  same `points_per_dollar` rate. Every donation to a partner comes through
+  you: it waits for review and the teen's points are held (admins also get a
+  "donation to review" email). **Approve** adds it to what MSG Teens owes that
+  charity; **Decline** gives the points back with your reason. Partners are
+  listed (without contact details or donor names) on How Points Work and the
+  Account page.
+- **Admin panel → Donations tab** has everything about donations in one place:
+  totals at the top (waiting for review, approved, paid out, still to pay),
+  then **1. Review new donations**, **2. Partner charities & fundraisers**
+  (add, edit, open/close, and record "Paid so far" for each; shows approved,
+  waiting, paid and still to pay per charity or fundraiser) and
+  **3. Donation history** (filter by status and by charity or fundraiser).
 - **Withdrawing consent:** the approval page and parent accounts have "Remove
   my teen's story or photo"; it hides it right away and emails admins. Every
   decision is stored in `consent_records` (admin panel → Consent tab).

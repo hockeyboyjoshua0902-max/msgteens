@@ -58,9 +58,9 @@
   .msg { font-size: 14px; margin-top: 10px; }
   .msg.error { color: var(--red); }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px; }
-  .stat { background: var(--white); border-radius: var(--radius); padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
-  .stat .num { font-family: 'Playfair Display', serif; font-size: 34px; font-weight: 900; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat { background: var(--white); border-radius: 12px; padding: 12px 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+  .stat .num { font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 900; }
   .stat .label { font-size: 13px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; }
   .stat.pending .num { color: var(--amber); }
 
@@ -72,12 +72,25 @@
   .chip { background: none; border: 2px solid var(--blue-light); border-radius: 50px; padding: 5px 14px; cursor: pointer; font-size: 13px; font-weight: 600; }
   .chip[aria-pressed=true] { background: var(--blue); border-color: var(--blue); color: var(--white); }
   .toolbar input[type=search] { flex: 1; min-width: 200px; }
+  .money-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .money { background: var(--white); border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+  .money .num { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 900; }
+  .money .label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  .money .sub { font-size: 12px; color: #555; margin-top: 2px; }
+  .money.pending .num { color: var(--amber); }
+  td.when { white-space: nowrap; }
+  .money.owed .num, .owed-text { color: var(--red); }
+  .editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; background: var(--blue-pale); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .editor h3 { grid-column: 1 / -1; font-family: 'Playfair Display', serif; font-size: 18px; }
+  .editor label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+  .editor label.check { flex-direction: row; align-items: center; gap: 8px; }
+  .editor .wide { grid-column: 1 / -1; }
   .toolbar select { padding: 6px 12px; border: 2px solid var(--blue-light); border-radius: 50px; background: var(--white); font-weight: 600; }
 
   .story { margin-bottom: 16px; display: grid; grid-template-columns: 1fr 220px; gap: 24px; }
   .story-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
   .story h3 { font-family: 'Playfair Display', serif; font-size: 22px; }
-  .badge { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 50px; background: var(--blue-pale); color: var(--blue); }
+  .badge { white-space: nowrap; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 50px; background: var(--blue-pale); color: var(--blue); }
   a.badge { text-decoration: none; }
   .badge.pending { background: #fff3e0; color: var(--amber); }
   .badge.approved { background: #e6f4ea; color: var(--green); }
@@ -119,7 +132,13 @@
 
   @media (max-width: 760px) {
     header { padding: 14px 16px; }
-    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat .num { font-size: 22px; }
+    .stat .label { font-size: 11px; }
+    .money-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .money { padding: 12px 14px; }
+    .money .num { font-size: 22px; }
+    .money .label { font-size: 11px; }
     .story { grid-template-columns: 1fr; }
     .card { padding: 20px; }
   }
@@ -169,8 +188,6 @@
       <button class="tab" role="tab" data-tab="research" aria-selected="false">Research <span id="researchPendingCount"></span></button>
       <button class="tab" role="tab" data-tab="points" aria-selected="false">Points <span id="pointsPendingCount"></span></button>
       <button class="tab" role="tab" data-tab="donations" aria-selected="false">Donations <span id="donationsPendingCount"></span></button>
-      <button class="tab" role="tab" data-tab="partners" aria-selected="false">Partners</button>
-      <button class="tab" role="tab" data-tab="fundraisers" aria-selected="false">Fundraisers</button>
       <button class="tab" role="tab" data-tab="consent" aria-selected="false">Consent</button>
       <button class="tab" role="tab" data-tab="members" aria-selected="false">Members</button>
     </div>
@@ -219,47 +236,69 @@
     </section>
 
     <section id="donationsTab" hidden>
-      <div class="toolbar" id="donationFilters">
-        <button class="chip" data-status="pending" aria-pressed="true">Needs review</button>
-        <button class="chip" data-status="approved" aria-pressed="false">Approved</button>
-        <button class="chip" data-status="declined" aria-pressed="false">Declined</button>
-        <button class="chip" data-status="all" aria-pressed="false">All</button>
-        <select id="donationPartner" aria-label="Show donations to"></select>
+      <p class="meta">Teens turn their points into dollars at <strong id="rateNote">100 points = $1</strong> (change it in Supabase → points_settings → points_per_dollar). MSG Teens pays the money to the charity or fundraiser.</p>
+      <div class="money-row">
+        <div class="money pending"><div class="num" id="moneyPending">$0.00</div><div class="label">Waiting for your review</div><div class="sub" id="moneyPendingSub">Not owed until you approve</div></div>
+        <div class="money"><div class="num" id="moneyApproved">$0.00</div><div class="label">Approved, all time</div><div class="sub">What MSG Teens has promised</div></div>
+        <div class="money"><div class="num" id="moneyPaid">$0.00</div><div class="label">Paid out</div><div class="sub">What you've recorded as sent</div></div>
+        <div class="money owed"><div class="num" id="moneyOwed">$0.00</div><div class="label">Still to pay</div><div class="sub">Approved minus paid</div></div>
       </div>
+
       <div class="card">
-        <h2 class="section-title">Donations to our partners</h2>
-        <p class="meta">Every donation to a partner charity comes here first. The teen's points are on hold until you decide. <strong>Approve</strong> adds it to what MSG Teens owes that charity (see the Partners tab); <strong>Decline</strong> gives the points back (the teen sees your reason). <span id="donationRateNote">100 points = $1</span>.</p>
+        <h2 class="section-title">1. Review new donations</h2>
+        <p class="meta">Donations to a partner charity wait here, and the teen's points are held until you decide. <strong>Approve</strong>: MSG Teens owes that money to the charity. <strong>Decline</strong>: the points go back to the teen, who sees your reason. Fundraiser donations are approved automatically.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Teen</th><th>Giving to</th><th>Points</th><th>Worth</th><th></th></tr></thead>
+            <tbody id="reviewRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">2. Partner charities &amp; fundraisers</h2>
+        <p class="meta">Teens can only give to what's listed here while it's <strong>Open</strong>. A partner charity is an organization you work with; a fundraiser is a campaign with an optional goal. When you send money, edit it and update "Paid so far".</p>
+        <div class="toolbar">
+          <button class="btn small" id="addCharityBtn">+ Add partner charity</button>
+          <button class="btn ghost small" id="addFundraiserBtn">+ Add fundraiser</button>
+        </div>
+        <form class="editor" id="editor" hidden>
+          <h3 id="editorTitle"></h3>
+          <label>Name <input type="text" id="edName" maxlength="200" required></label>
+          <label class="wide">Description (teens see this) <input type="text" id="edDesc" maxlength="2000"></label>
+          <label data-for="charity">Website <input type="text" id="edWebsite" maxlength="500" placeholder="https://"></label>
+          <label data-for="charity">Contact name (private) <input type="text" id="edContact" maxlength="200"></label>
+          <label data-for="charity">Contact email (private) <input type="email" id="edEmail" maxlength="320"></label>
+          <label data-for="fundraiser">Goal in dollars (optional) <input type="number" id="edGoal" min="1" step="1"></label>
+          <label>Paid so far ($) <input type="number" id="edPaid" min="0" step="0.01"></label>
+          <label class="check"><input type="checkbox" id="edOpen"> Open for donations</label>
+          <div class="actions wide">
+            <button type="submit" class="btn small" id="edSave">Save</button>
+            <button type="button" class="btn ghost small" id="edCancel">Cancel</button>
+          </div>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Approved</th><th>Waiting</th><th>Paid</th><th>Still to pay</th><th></th></tr></thead>
+            <tbody id="destinationRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="historyCard">
+        <h2 class="section-title">3. Donation history</h2>
+        <div class="toolbar" id="donationFilters">
+          <button class="chip" data-status="all" aria-pressed="true">All</button>
+          <button class="chip" data-status="approved" aria-pressed="false">Approved</button>
+          <button class="chip" data-status="pending" aria-pressed="false">Needs review</button>
+          <button class="chip" data-status="declined" aria-pressed="false">Declined</button>
+          <select id="donationTarget" aria-label="Show donations to"></select>
+        </div>
         <p class="meta" id="donationSummary"></p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Teen</th><th>Partner</th><th>Points</th><th>Dollars</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Date</th><th>Teen</th><th>Giving to</th><th>Points</th><th>Worth</th><th>Status</th></tr></thead>
             <tbody id="donationRows"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section id="partnersTab" hidden>
-      <div class="card">
-        <h2 class="section-title">Partner charities</h2>
-        <p class="meta">Teens can only donate to the charities listed here. Add a charity once you've partnered with it; untick "Open" to stop new donations (it stays listed as a past partner). The contact is private to admins. "Approved" is what approved donations are worth; record what you've sent the charity in "Paid ($)" and the rest shows as owed.</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Charity</th><th>Contact (private)</th><th>Approved</th><th>Paid ($)</th><th>Open</th><th></th></tr></thead>
-            <tbody id="partnerRows"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section id="fundraisersTab" hidden>
-      <div class="card">
-        <h2 class="section-title">Fundraisers</h2>
-        <p class="meta">Teens donate points on their Account page; <span id="rateNote">100 points = $1</span> (change it in Supabase → points_settings → points_per_dollar). "Owed" is what donated points are worth minus what you've recorded as paid. Close a fundraiser to stop new donations.</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Fundraiser</th><th>Goal ($)</th><th>Donated</th><th>Paid ($)</th><th>Open</th><th></th></tr></thead>
-            <tbody id="fundraiserRows"></tbody>
           </table>
         </div>
       </div>
@@ -335,8 +374,8 @@
   let fundraisers = [];
   let partners = [];
   let donations = [];
-  let donationFilter = 'pending';
-  let donationPartner = 'all';
+  let donationFilter = 'all';
+  let donationTarget = 'all';
   let pointsPerDollar = 100;
   let membersById = {};
 
@@ -428,7 +467,7 @@
       db.rpc('get_points_settings'),
       db.from('charity_partners').select('*').order('name'),
       db.rpc('get_charity_partners'),
-      db.from('point_donations').select('*').not('charity_id', 'is', null).order('created_at', { ascending: false }).limit(2000)
+      db.from('point_donations').select('*').order('created_at', { ascending: false }).limit(2000)
     ]);
     const loadError = [storyRes, memberRes, researchRes, pointsRes, requestRes, recordRes, outboxRes, fundRes, fundTotalsRes, rulesRes,
                        partnerRes, partnerTotalsRes, donationRes].map(r => r.error).find(Boolean);
@@ -462,8 +501,6 @@
     renderResearch();
     renderPoints();
     renderConsent();
-    renderFundraisers();
-    renderPartners();
     renderDonations();
     renderMembers();
   }
@@ -730,138 +767,162 @@
     }));
   }
 
-  // ── Fundraisers ──
-  // One editable row per fundraiser, plus an empty row at the top to add one.
+  // ── Donations: partner charities and fundraisers in one place ──
   const money = n => '$' + Number(n || 0).toFixed(2);
-  function renderFundraisers() {
-    $('rateNote').textContent = pointsPerDollar + ' points = $1';
-    $('fundraiserRows').replaceChildren(fundraiserRow(null), ...fundraisers.map(fundraiserRow));
-  }
-
-  function fundraiserRow(f) {
-    const name = el('input', { type: 'text', value: f ? f.name : '', placeholder: 'New fundraiser name', maxlength: '200', 'aria-label': 'Name' });
-    const desc = el('input', { type: 'text', value: f && f.description ? f.description : '', placeholder: 'Short description (optional)', maxlength: '2000', 'aria-label': 'Description' });
-    const goal = el('input', { type: 'number', min: '1', step: '1', value: f && f.goal_dollars ? String(f.goal_dollars) : '', placeholder: 'none', 'aria-label': 'Goal in dollars' });
-    const paid = el('input', { type: 'number', min: '0', step: '0.01', value: f ? String(f.paid_dollars) : '0', 'aria-label': 'Dollars paid' });
-    const open = el('input', { type: 'checkbox', 'aria-label': 'Open for donations' });
-    open.checked = f ? f.active : true;
-    [name, desc].forEach(i => { i.style.width = '100%'; i.style.minWidth = '220px'; });
-    desc.style.marginTop = '6px';
-    [goal, paid].forEach(i => { i.style.width = '90px'; });
-    const save = el('button', { class: 'btn small', text: f ? 'Save' : 'Add', onclick: e => act(e.target, 'admin_save_fundraiser', {
-      fundraiser_id: f ? f.id : null, name: name.value, description: desc.value,
-      goal_dollars: goal.value === '' ? null : Number(goal.value), active: open.checked, paid_dollars: Number(paid.value || 0)
-    }) });
-    const owed = f ? Math.max(0, f.dollars_raised - f.paid_dollars) : 0;
-    return el('tr', {}, [
-      el('td', { class: 'wrap' }, [name, desc]),
-      el('td', {}, [goal]),
-      el('td', {}, f ? [el('strong', { text: money(f.dollars_raised) }),
-        el('span', { class: 'sub', text: f.points_donated + ' points · ' + f.donors + (f.donors === 1 ? ' teen' : ' teens') })] : []),
-      el('td', {}, [paid, f && owed > 0 ? el('span', { class: 'sub', text: 'Owed ' + money(owed) }) : null]),
-      el('td', {}, [open]),
-      el('td', {}, [save])
-    ]);
-  }
-
-  // ── Partner charities ──
-  // One editable row per partner, plus an empty row at the top to add one.
   const toDollars = pts => pts / Math.max(pointsPerDollar, 1);
-  const pendingPoints = id => donations.filter(d => d.charity_id === id && d.status === 'pending').reduce((n, d) => n + d.points, 0);
+  const typeNames = { charity: 'Partner charity', fundraiser: 'Fundraiser' };
+  const keyOf = d => d.charity_id ? 'charity:' + d.charity_id : 'fundraiser:' + d.fundraiser_id;
+  let editing = null; // { type, item } while the editor is open
 
-  function renderPartners() {
-    $('partnerRows').replaceChildren(partnerRow(null), ...partners.map(partnerRow));
+  // Every place teens can give to, with its approved, waiting, paid and owed dollars.
+  function destinations() {
+    const list = [
+      ...partners.map(c => ({ type: 'charity', key: 'charity:' + c.id, item: c })),
+      ...fundraisers.map(f => ({ type: 'fundraiser', key: 'fundraiser:' + f.id, item: f }))
+    ];
+    list.forEach(t => {
+      const mine = donations.filter(d => keyOf(d) === t.key);
+      const sum = status => toDollars(mine.filter(d => d.status === status).reduce((n, d) => n + d.points, 0));
+      t.approved = sum('approved');
+      t.waiting = sum('pending');
+      t.paid = Number(t.item.paid_dollars || 0);
+      t.owed = Math.max(0, t.approved - t.paid);
+      t.teens = new Set(mine.filter(d => d.status === 'approved').map(d => d.user_id)).size;
+    });
+    return list.sort((a, b) => (b.item.active - a.item.active) || a.item.name.localeCompare(b.item.name));
   }
 
-  function partnerRow(c) {
-    const input = (value, placeholder, label, max, type) => {
-      const i = el('input', { type: type || 'text', value: value || '', placeholder, maxlength: String(max), 'aria-label': label });
-      i.style.width = '100%';
-      i.style.minWidth = '200px';
-      return i;
-    };
-    const name = input(c && c.name, 'New partner charity name', 'Name', 200);
-    const desc = input(c && c.description, 'Short description (shown to teens)', 'Description', 2000);
-    const site = input(c && c.website, 'Website (optional)', 'Website', 500);
-    const contact = input(c && c.contact_name, 'Contact name', 'Contact name', 200);
-    const email = input(c && c.contact_email, 'Contact email', 'Contact email', 320, 'email');
-    [desc, site, email].forEach(i => { i.style.marginTop = '6px'; });
-    const paid = el('input', { type: 'number', min: '0', step: '0.01', value: c ? String(c.paid_dollars) : '0', 'aria-label': 'Dollars paid' });
-    paid.style.width = '90px';
-    const open = el('input', { type: 'checkbox', 'aria-label': 'Open for donations' });
-    open.checked = c ? c.active : true;
-    const save = el('button', { class: 'btn small', text: c ? 'Save' : 'Add partner', onclick: e => act(e.target, 'admin_save_charity', {
-      charity_id: c ? c.id : null, name: name.value, description: desc.value, website: site.value,
-      contact_name: contact.value, contact_email: email.value, active: open.checked, paid_dollars: Number(paid.value || 0)
-    }) });
-    const pending = c ? pendingPoints(c.id) : 0;
-    const owed = c ? Math.max(0, c.dollars_raised - c.paid_dollars) : 0;
-    const showDonations = c ? el('button', { class: 'btn ghost small', text: 'Donations', onclick: () => {
-      donationPartner = String(c.id);
-      openTab('donations');
-      setChip('donationFilters', 'all');
-      donationFilter = 'all';
-      renderDonations();
-    } }) : null;
-    return el('tr', {}, [
-      el('td', { class: 'wrap' }, [name, desc, site]),
-      el('td', { class: 'wrap' }, [contact, email]),
-      el('td', {}, c ? [el('strong', { text: money(c.dollars_raised) }),
-        el('span', { class: 'sub', text: c.points_donated + ' points · ' + c.donors + (c.donors === 1 ? ' teen' : ' teens') }),
-        pending ? el('span', { class: 'sub', text: money(toDollars(pending)) + ' waiting for review' }) : null] : []),
-      el('td', {}, [paid, c && owed > 0 ? el('span', { class: 'sub', text: 'Owed ' + money(owed) }) : null]),
-      el('td', {}, [open]),
-      el('td', {}, [save, showDonations])
-    ]);
-  }
+  const targetName = d => {
+    const t = d.charity_id ? partners.find(c => c.id === d.charity_id) : fundraisers.find(f => f.id === d.fundraiser_id);
+    return t ? t.name : (d.charity_id ? 'Charity #' + d.charity_id : 'Fundraiser #' + d.fundraiser_id);
+  };
+  const teenCell = d => {
+    const m = membersById[d.user_id] || {};
+    return el('td', {}, [document.createTextNode(m.name || 'Unknown'), el('span', { class: 'sub', text: m.email || '' })]);
+  };
+  const givingCell = d => el('td', {}, [document.createTextNode(targetName(d)),
+    el('span', { class: 'sub', text: typeNames[d.charity_id ? 'charity' : 'fundraiser'] })]);
 
-  // ── Donations to partners ──
-  const donationStatusNames = { pending: 'Needs review', approved: 'Approved', declined: 'Declined' };
   function renderDonations() {
-    $('donationRateNote').textContent = pointsPerDollar + ' points = $1';
-    const select = $('donationPartner');
-    select.replaceChildren(el('option', { value: 'all', text: 'All partners' }),
-      ...partners.map(c => el('option', { value: String(c.id), text: c.name + (c.active ? '' : ' (closed)') })));
-    if (donationPartner !== 'all' && !partners.some(c => String(c.id) === donationPartner)) donationPartner = 'all';
-    select.value = donationPartner;
+    $('rateNote').textContent = pointsPerDollar + ' points = $1';
+    const all = destinations();
+    const total = k => all.reduce((n, t) => n + t[k], 0);
+    const pending = donations.filter(d => d.status === 'pending');
+    $('moneyPending').textContent = money(total('waiting'));
+    $('moneyPendingSub').textContent = pending.length ? pending.length + (pending.length === 1 ? ' donation' : ' donations') + ' · not owed until you approve' : 'Nothing waiting';
+    $('moneyApproved').textContent = money(total('approved'));
+    $('moneyPaid').textContent = money(total('paid'));
+    $('moneyOwed').textContent = money(total('owed'));
 
-    const partnerName = id => (partners.find(c => c.id === id) || {}).name || 'Charity #' + id;
+    // 1. Review queue
+    $('reviewRows').replaceChildren(...(pending.length ? pending.map(d => el('tr', {}, [
+      el('td', { class: 'when', text: formatDateTime(d.created_at) }), teenCell(d), givingCell(d),
+      el('td', { text: d.points.toLocaleString() }),
+      el('td', {}, [el('strong', { text: money(toDollars(d.points)) })]),
+      el('td', {}, [
+        el('button', { class: 'btn approve small', text: 'Approve', onclick: e => act(e.target, 'admin_review_donation', { donation_id: d.id, decision: 'approve', note: null }) }),
+        el('button', { class: 'btn reject small', text: 'Decline', onclick: e => {
+          const note = prompt('Why is this donation being declined? The teen sees this and gets their points back.');
+          if (note) act(e.target, 'admin_review_donation', { donation_id: d.id, decision: 'decline', note });
+        } })
+      ])
+    ])) : [el('tr', {}, [el('td', { class: 'empty', colspan: '6', text: 'No donations waiting for review. 🎉' })])]));
+
+    // 2. Partner charities & fundraisers
+    $('destinationRows').replaceChildren(...(all.length ? all.map(t => el('tr', {}, [
+      el('td', { class: 'wrap' }, [
+        el('strong', { text: t.item.name }),
+        el('span', { class: 'sub' }, [
+          el('span', { class: 'badge', text: typeNames[t.type] }), ' ',
+          el('span', { class: 'badge ' + (t.item.active ? 'approved' : 'rejected'), text: t.item.active ? 'Open' : 'Closed' }),
+          t.type === 'fundraiser' && t.item.goal_dollars ? ' Goal ' + money(t.item.goal_dollars) : ''
+        ])
+      ]),
+      el('td', {}, [el('strong', { text: money(t.approved) }), el('span', { class: 'sub', text: t.teens + (t.teens === 1 ? ' teen' : ' teens') })]),
+      el('td', { text: t.waiting ? money(t.waiting) : '—' }),
+      el('td', { text: money(t.paid) }),
+      el('td', {}, [t.owed > 0 ? el('strong', { class: 'owed-text', text: money(t.owed) }) : document.createTextNode('$0.00')]),
+      el('td', {}, [
+        el('button', { class: 'btn small', text: 'Edit', onclick: () => openEditor(t.type, t.item) }),
+        el('button', { class: 'btn ghost small', text: 'Donations', onclick: () => {
+          donationTarget = t.key;
+          donationFilter = 'all';
+          setChip('donationFilters', 'all');
+          renderDonations();
+          $('historyCard').scrollIntoView({ behavior: 'smooth' });
+        } })
+      ])
+    ])) : [el('tr', {}, [el('td', { class: 'empty', colspan: '6', text: 'Add your first partner charity above.' })])]));
+
+    // 3. History
+    const select = $('donationTarget');
+    select.replaceChildren(el('option', { value: 'all', text: 'All charities & fundraisers' }),
+      ...all.map(t => el('option', { value: t.key, text: t.item.name + ' (' + typeNames[t.type].toLowerCase() + ')' })));
+    if (!all.some(t => t.key === donationTarget)) donationTarget = 'all';
+    select.value = donationTarget;
     const shown = donations.filter(d => (donationFilter === 'all' || d.status === donationFilter)
-      && (donationPartner === 'all' || String(d.charity_id) === donationPartner));
-    const totalPoints = shown.reduce((n, d) => n + d.points, 0);
-    $('donationSummary').textContent = shown.length ? shown.length + (shown.length === 1 ? ' donation' : ' donations') + ' · '
-      + totalPoints.toLocaleString() + ' points · ' + money(toDollars(totalPoints)) : '';
-
-    if (!shown.length) {
-      $('donationRows').replaceChildren(el('tr', {}, [el('td', { class: 'empty', colspan: '7',
-        text: donationFilter === 'pending' ? 'No donations waiting for review. 🎉' : 'No donations here yet.' })]));
-      return;
-    }
-    $('donationRows').replaceChildren(...shown.map(d => {
-      const m = membersById[d.user_id] || {};
-      const controls = el('td', {});
-      if (d.status === 'pending') {
-        controls.append(
-          el('button', { class: 'btn approve small', text: 'Approve', onclick: e => act(e.target, 'admin_review_donation', { donation_id: d.id, decision: 'approve', note: null }) }),
-          el('button', { class: 'btn reject small', text: 'Decline', onclick: e => {
-            const note = prompt('Why is this donation being declined? (The teen sees this, and gets their points back.)');
-            if (note) act(e.target, 'admin_review_donation', { donation_id: d.id, decision: 'decline', note });
-          } }));
-      }
-      return el('tr', {}, [
-        el('td', { text: formatDateTime(d.created_at) }),
-        el('td', {}, [document.createTextNode(m.name || 'Unknown'), el('span', { class: 'sub', text: m.email || '' })]),
-        el('td', { text: partnerName(d.charity_id) }),
-        el('td', { text: d.points.toLocaleString() }),
-        el('td', {}, [el('strong', { text: money(toDollars(d.points)) })]),
-        el('td', {}, [el('span', { class: 'badge ' + (d.status === 'declined' ? 'rejected' : d.status), text: donationStatusNames[d.status] }),
-          d.decided_at ? el('span', { class: 'sub', text: (d.status === 'approved' ? 'Approved ' : 'Declined ') + formatDate(d.decided_at)
-            + (d.decided_by && membersById[d.decided_by] ? ' by ' + membersById[d.decided_by].name : '') }) : null,
-          d.admin_note ? el('span', { class: 'sub', text: 'Reason: ' + d.admin_note }) : null]),
-        controls
-      ]);
-    }));
+      && (donationTarget === 'all' || keyOf(d) === donationTarget));
+    const pts = shown.reduce((n, d) => n + d.points, 0);
+    $('donationSummary').textContent = shown.length ? 'Showing ' + shown.length + (shown.length === 1 ? ' donation' : ' donations')
+      + ' · ' + pts.toLocaleString() + ' points · ' + money(toDollars(pts)) : '';
+    const statusNamesD = { pending: 'Needs review', approved: 'Approved', declined: 'Declined' };
+    $('donationRows').replaceChildren(...(shown.length ? shown.map(d => el('tr', {}, [
+      el('td', { class: 'when', text: formatDateTime(d.created_at) }), teenCell(d), givingCell(d),
+      el('td', { text: d.points.toLocaleString() }),
+      el('td', { text: money(toDollars(d.points)) }),
+      el('td', {}, [
+        el('span', { class: 'badge ' + (d.status === 'declined' ? 'rejected' : d.status), text: statusNamesD[d.status] }),
+        d.decided_at ? el('span', { class: 'sub', text: formatDate(d.decided_at)
+          + (d.decided_by && membersById[d.decided_by] ? ' by ' + membersById[d.decided_by].name : '') }) : null,
+        d.admin_note ? el('span', { class: 'sub', text: 'Reason: ' + d.admin_note }) : null
+      ])
+    ])) : [el('tr', {}, [el('td', { class: 'empty', colspan: '6', text: 'No donations here yet.' })])]));
   }
+
+  // One editor for adding or changing a partner charity or a fundraiser.
+  function openEditor(type, item) {
+    editing = { type, item };
+    $('editorTitle').textContent = (item ? 'Edit ' : 'Add a ') + typeNames[type].toLowerCase() + (item ? ': ' + item.name : '');
+    document.querySelectorAll('#editor [data-for]').forEach(l => { l.hidden = l.dataset.for !== type; });
+    $('edName').value = item ? item.name : '';
+    $('edDesc').value = item && item.description ? item.description : '';
+    $('edWebsite').value = item && item.website ? item.website : '';
+    $('edContact').value = item && item.contact_name ? item.contact_name : '';
+    $('edEmail').value = item && item.contact_email ? item.contact_email : '';
+    $('edGoal').value = item && item.goal_dollars ? item.goal_dollars : '';
+    $('edPaid').value = item ? item.paid_dollars : 0;
+    $('edOpen').checked = item ? item.active : true;
+    $('edSave').textContent = item ? 'Save changes' : 'Add';
+    $('editor').hidden = false;
+    $('edName').focus();
+  }
+
+  function closeEditor() {
+    editing = null;
+    $('editor').hidden = true;
+  }
+
+  $('addCharityBtn').addEventListener('click', () => openEditor('charity', null));
+  $('addFundraiserBtn').addEventListener('click', () => openEditor('fundraiser', null));
+  $('edCancel').addEventListener('click', closeEditor);
+  $('editor').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!editing) return;
+    const { type, item } = editing;
+    const common = { name: $('edName').value, description: $('edDesc').value, active: $('edOpen').checked, paid_dollars: Number($('edPaid').value || 0) };
+    const [fn, args] = type === 'charity'
+      ? ['admin_save_charity', Object.assign({ charity_id: item ? item.id : null, website: $('edWebsite').value,
+          contact_name: $('edContact').value, contact_email: $('edEmail').value }, common)]
+      : ['admin_save_fundraiser', Object.assign({ fundraiser_id: item ? item.id : null,
+          goal_dollars: $('edGoal').value === '' ? null : Number($('edGoal').value) }, common)];
+    $('edSave').disabled = true;
+    const { error } = await db.rpc(fn, args);
+    $('edSave').disabled = false;
+    if (error) return showError('adminMsg', error.message);
+    showError('adminMsg', '');
+    closeEditor();
+    loadAll();
+  });
 
   // ── Consent ──
   function teenName(r) {
@@ -984,7 +1045,7 @@
   }
 
   // ── Wiring ──
-  const tabs = ['stories', 'research', 'points', 'donations', 'partners', 'fundraisers', 'consent', 'members'];
+  const tabs = ['stories', 'research', 'points', 'donations', 'consent', 'members'];
   function openTab(name) {
     document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
     tabs.forEach(n => { $(n + 'Tab').hidden = n !== name; });
@@ -1008,7 +1069,7 @@
   });
 
   $('memberSearch').addEventListener('input', renderMembers);
-  $('donationPartner').addEventListener('change', e => { donationPartner = e.target.value; renderDonations(); });
+  $('donationTarget').addEventListener('change', e => { donationTarget = e.target.value; renderDonations(); });
 
   $('loginForm').addEventListener('submit', async e => {
     e.preventDefault();
