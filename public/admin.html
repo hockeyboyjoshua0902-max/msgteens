@@ -58,11 +58,6 @@
   .msg { font-size: 14px; margin-top: 10px; }
   .msg.error { color: var(--red); }
 
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
-  .stat { background: var(--white); border-radius: 12px; padding: 12px 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
-  .stat .num { font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 900; }
-  .stat .label { font-size: 13px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; }
-  .stat.pending .num { color: var(--amber); }
 
   .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
   .tab { background: var(--white); border: 2px solid var(--blue-light); border-radius: 50px; padding: 8px 20px; font-weight: 600; cursor: pointer; }
@@ -88,7 +83,15 @@
   .toolbar select { padding: 6px 12px; border: 2px solid var(--blue-light); border-radius: 50px; background: var(--white); font-weight: 600; }
 
   .story { margin-bottom: 16px; display: grid; grid-template-columns: 1fr 220px; gap: 24px; }
+  .story.no-side { grid-template-columns: 1fr; }
+  .story .submitted { margin: 14px 0 0; font-size: 13px; }
   .story-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .story-head .actions { margin-left: auto; }
+  .tab .count { display: inline-block; min-width: 22px; padding: 1px 7px; margin-left: 4px; border-radius: 50px; background: var(--amber); color: var(--white); font-size: 12px; }
+  .tab .count.muted { background: #e4e4e4; color: #444; }
+  .tab-hint { font-size: 12px; margin: -8px 0 14px; }
+  .link-btn { background: none; border: none; padding: 0 2px; color: var(--blue); font-weight: 600; font-size: 13px; cursor: pointer; text-decoration: underline; }
+  .link-btn.danger { color: var(--red); margin-left: auto; }
   .story h3 { font-family: 'Playfair Display', serif; font-size: 22px; }
   .badge { white-space: nowrap; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 50px; background: var(--blue-pale); color: var(--blue); }
   a.badge { text-decoration: none; }
@@ -132,14 +135,14 @@
 
   @media (max-width: 760px) {
     header { padding: 14px 16px; }
-    .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .stat .num { font-size: 22px; }
-    .stat .label { font-size: 11px; }
     .money-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .money { padding: 12px 14px; }
     .money .num { font-size: 22px; }
     .money .label { font-size: 11px; }
     .story { grid-template-columns: 1fr; }
+    .tabs, #storyFilters, #researchFilters, #pointsFilters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+    .tab, .chip { flex: none; }
+    .story-side { max-width: 240px; }
     .card { padding: 20px; }
   }
 </style>
@@ -175,22 +178,15 @@
   </div>
 
   <div id="adminView" hidden>
-    <div class="stats">
-      <div class="stat"><div class="num" id="statMembers">–</div><div class="label">Members</div></div>
-      <div class="stat pending"><div class="num" id="statPending">–</div><div class="label">Ready for review</div></div>
-      <div class="stat"><div class="num" id="statWaiting">–</div><div class="label">Waiting for parent</div></div>
-      <div class="stat pending"><div class="num" id="statPoints">–</div><div class="label">Points to review</div></div>
-      <div class="stat pending"><div class="num" id="statDonations">–</div><div class="label">Donations to review</div></div>
-    </div>
-
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-tab="stories" aria-selected="true">Stories</button>
-      <button class="tab" role="tab" data-tab="research" aria-selected="false">Research <span id="researchPendingCount"></span></button>
-      <button class="tab" role="tab" data-tab="points" aria-selected="false">Points <span id="pointsPendingCount"></span></button>
-      <button class="tab" role="tab" data-tab="donations" aria-selected="false">Donations <span id="donationsPendingCount"></span></button>
-      <button class="tab" role="tab" data-tab="consent" aria-selected="false">Consent</button>
-      <button class="tab" role="tab" data-tab="members" aria-selected="false">Members</button>
+      <button class="tab" role="tab" data-tab="stories" aria-selected="true">Stories <span class="count" id="storiesCount" title="Ready for your review"></span></button>
+      <button class="tab" role="tab" data-tab="research" aria-selected="false">Research <span class="count" id="researchPendingCount" title="Waiting for your review"></span></button>
+      <button class="tab" role="tab" data-tab="points" aria-selected="false">Points <span class="count" id="pointsPendingCount" title="Waiting for your review"></span></button>
+      <button class="tab" role="tab" data-tab="donations" aria-selected="false">Donations <span class="count" id="donationsPendingCount" title="Waiting for your review"></span></button>
+      <button class="tab" role="tab" data-tab="consent" aria-selected="false">Consent <span class="count muted" id="consentCount" title="Waiting for a parent"></span></button>
+      <button class="tab" role="tab" data-tab="members" aria-selected="false">Members <span class="count muted" id="membersCount" title="Members"></span></button>
     </div>
+    <p class="meta tab-hint">Orange numbers are waiting for you. Grey numbers are for your information.</p>
 
     <section id="storiesTab">
       <div class="toolbar" id="storyFilters">
@@ -505,19 +501,29 @@
     renderMembers();
   }
 
+  // Counts on the tabs (orange = needs you, grey = information) and on the filter chips.
+  function setCount(id, n) {
+    $(id).textContent = n || '';
+    $(id).hidden = !n;
+  }
+  function chipCounts(groupId, items) {
+    document.querySelectorAll('#' + groupId + ' .chip').forEach(chip => {
+      if (!chip.dataset.label) chip.dataset.label = chip.textContent;
+      const n = chip.dataset.status === 'all' ? items.length : items.filter(i => i.status === chip.dataset.status).length;
+      chip.textContent = chip.dataset.label + (n ? ' (' + n + ')' : '');
+    });
+  }
   function renderStats() {
-    const count = status => stories.filter(s => s.status === status).length;
-    $('statMembers').textContent = members.length;
-    $('statPending').textContent = count('ready');
-    $('statWaiting').textContent = count('waiting_parent');
-    const pointsPending = points.filter(e => e.status === 'pending').length;
-    $('statPoints').textContent = pointsPending;
-    $('pointsPendingCount').textContent = pointsPending ? '(' + pointsPending + ')' : '';
-    const researchPending = research.filter(r => r.status === 'pending').length;
-    $('researchPendingCount').textContent = researchPending ? '(' + researchPending + ')' : '';
-    const donationsPending = donations.filter(d => d.status === 'pending').length;
-    $('statDonations').textContent = donationsPending;
-    $('donationsPendingCount').textContent = donationsPending ? '(' + donationsPending + ')' : '';
+    setCount('storiesCount', stories.filter(s => s.status === 'ready').length);
+    setCount('researchPendingCount', research.filter(r => r.status === 'pending').length);
+    setCount('pointsPendingCount', points.filter(e => e.status === 'pending').length);
+    setCount('donationsPendingCount', donations.filter(d => d.status === 'pending').length);
+    setCount('consentCount', requests.filter(r => !r.decided_at && !r.closed && new Date(r.expires_at) >= new Date()).length);
+    setCount('membersCount', members.length);
+    chipCounts('storyFilters', stories);
+    chipCounts('researchFilters', research);
+    chipCounts('pointsFilters', points);
+    chipCounts('donationFilters', donations);
   }
 
   // ── Stories ──
@@ -557,7 +563,11 @@
       facts,
       el('span', { class: 'badge ' + m.consent, text: consentNames[m.consent] }),
       s.photo_path && m.photo_consent !== 'not_needed' ? el('span', { class: 'badge ' + m.photo_consent, text: 'Photo: ' + (consentNames[m.photo_consent] || m.photo_consent) }) : null,
-      m.removed ? el('span', { class: 'badge removed', text: 'Removed' + (m.removed_reason ? ': ' + m.removed_reason : '') }) : null
+      m.removed ? el('span', { class: 'badge removed', text: 'Removed' + (m.removed_reason ? ': ' + m.removed_reason : '') }) : null,
+      m.removed ? null : el('button', { class: 'link-btn danger', text: 'Remove from story', onclick: e => {
+        const reason = prompt('Remove ' + memberLabel(m) + ' from this story? Reason (for your records):');
+        if (reason !== null) act(e.target, 'admin_remove_story_member', { member_id: m.id, reason });
+      } })
     ]));
     if (m.removed) return box;
 
@@ -580,17 +590,20 @@
       ]));
     }
     const req = latestRequest(r => r.story_member_id === m.id);
-    if (req) box.appendChild(requestLine(req));
-    // No request yet (older stories), or the parent email needs correcting.
+    const line = req ? requestLine(req) : null;
+    if (line) box.appendChild(line);
+    // No request yet (older stories): ask for the parent's email. With a
+    // request already sent, the email form opens from "Change email".
     if (!m.is_adult && (m.consent === 'legacy' || (m.consent === 'pending' && !m.submitter_is_parent))) {
       const input = el('input', { type: 'email', placeholder: 'Parent email', value: m.parent_email || '' });
-      box.appendChild(el('div', { class: 'line' }, [input,
-        el('button', { class: 'btn small', text: req ? 'Send to this email' : 'Request parent approval', onclick: e => act(e.target, 'admin_request_member_consent', { member_id: m.id, parent_email: input.value }, 'Request sent.') })]));
+      const form = el('div', { class: 'line' }, [input,
+        el('button', { class: 'btn small', text: req ? 'Send to this email' : 'Request parent approval', onclick: e => act(e.target, 'admin_request_member_consent', { member_id: m.id, parent_email: input.value }, 'Request sent.') })]);
+      if (line) {
+        form.hidden = true;
+        line.appendChild(el('button', { class: 'link-btn', text: 'Change email', onclick: e => { form.hidden = false; e.target.remove(); input.focus(); } }));
+      }
+      box.appendChild(form);
     }
-    box.appendChild(el('div', { class: 'line' }, [el('button', { class: 'btn ghost small', text: 'Remove from story', onclick: e => {
-      const reason = prompt('Remove ' + memberLabel(m) + ' from this story? Reason (for your records):');
-      if (reason !== null) act(e.target, 'admin_remove_story_member', { member_id: m.id, reason });
-    } })]));
     return box;
   }
 
@@ -615,16 +628,17 @@
 
     const photo = s.photoUrl
       ? el('a', { href: s.photoUrl, target: '_blank', rel: 'noopener' }, [el('img', { src: s.photoUrl, alt: s.photo_description || 'Story photo' })])
-      : el('div', { class: 'no-photo', text: s.photo_path ? 'Photo unavailable' : 'No photo' });
+      : el('div', { class: 'no-photo', text: 'Photo unavailable' });
 
-    return el('article', { class: 'card story' }, [
+    return el('article', { class: 'card story' + (s.photo_path ? '' : ' no-side') }, [
       el('div', {}, [
         el('div', { class: 'story-head' }, [
           el('span', { class: 'badge ' + s.status, text: statusNames[s.status] || s.status }),
           el('span', { class: 'badge', text: isGroup ? 'Group project' : isSelf ? 'Own story' : 'Nomination' }),
           s.featured ? el('span', { class: 'badge approved', text: '★ Featured' }) : null,
           s.photo_path && !s.photo_approved ? el('span', { class: 'badge pending', text: 'Photo hidden (not approved)' }) : null,
-          s.status === 'published' ? el('a', { class: 'badge approved', href: '/stories.html', target: '_blank', rel: 'noopener', text: 'Live on Wall of Fame ↗' }) : null
+          s.status === 'published' ? el('a', { class: 'badge approved', href: '/stories.html', target: '_blank', rel: 'noopener', text: 'Live on Wall of Fame ↗' }) : null,
+          actions
         ]),
         el('h3', { text: (isGroup ? s.group_name : s.teen_name) || '(no name)' }),
         el('p', { class: 'meta', text: details }),
@@ -635,13 +649,12 @@
         el('p', { class: 'text', text: s.why_important || '' }),
         el('h4', { text: isGroup ? 'Members & consent (check the list looks real)' : 'Consent' }),
         el('div', { class: 'members' }, s.members.map(m => memberRow(s, m))),
-        el('p', { class: 'meta', text: 'Submitted ' + formatDate(s.created_at) + ' by ' + submitter + (s.permission ? ' · Permission given ✓' : ' · No permission') }),
-        actions
+        el('p', { class: 'meta submitted', text: 'Submitted ' + formatDate(s.created_at) + ' by ' + submitter + (s.permission ? ' · Permission given ✓' : ' · No permission') })
       ]),
-      el('div', { class: 'story-side' }, [
+      s.photo_path ? el('div', { class: 'story-side' }, [
         photo,
         s.photo_description ? el('p', { class: 'caption', text: s.photo_description }) : null
-      ])
+      ]) : null
     ]);
   }
 
@@ -679,17 +692,18 @@
 
     const photo = r.photoUrl
       ? el('a', { href: r.photoUrl, target: '_blank', rel: 'noopener' }, [el('img', { src: r.photoUrl, alt: r.photo_description || 'Research image' })])
-      : el('div', { class: 'no-photo', text: r.photo_path ? 'Image unavailable' : 'No image' });
+      : el('div', { class: 'no-photo', text: 'Image unavailable' });
 
     const req = latestRequest(x => x.research_id === r.id);
     const section = (title, text) => [el('h4', { text: title }), el('p', { class: 'text', text: text || '' })];
-    return el('article', { class: 'card story' }, [
+    return el('article', { class: 'card story' + (r.photo_path ? '' : ' no-side') }, [
       el('div', {}, [
         el('div', { class: 'story-head' }, [
           el('span', { class: 'badge ' + r.status, text: statusNames[r.status] || r.status }),
           el('span', { class: 'badge', text: r.topic }),
           r.photo_path && !r.photo_approved ? el('span', { class: 'badge pending', text: 'Image hidden (not approved)' }) : null,
-          r.status === 'approved' ? el('a', { class: 'badge approved', href: '/research.html', target: '_blank', rel: 'noopener', text: 'Live on Research page ↗' }) : null
+          r.status === 'approved' ? el('a', { class: 'badge approved', href: '/research.html', target: '_blank', rel: 'noopener', text: 'Live on Research page ↗' }) : null,
+          actions
         ]),
         el('h3', { text: r.title }),
         el('p', { class: 'meta', text: details }),
@@ -701,13 +715,12 @@
         req ? el('div', { class: 'members' }, [el('div', { class: 'member' }, [
           el('div', { class: 'line' }, ['Parent consent ', el('span', { class: 'badge ' + (req.story_decision || 'waiting'), text: req.story_decision ? consentNames[req.story_decision] || req.story_decision : 'Waiting for parent' })]),
           requestLine(req)])]) : null,
-        el('p', { class: 'meta', text: 'Submitted ' + formatDate(r.created_at) + ' by ' + submitter }),
-        actions
+        el('p', { class: 'meta submitted', text: 'Submitted ' + formatDate(r.created_at) + ' by ' + submitter })
       ]),
-      el('div', { class: 'story-side' }, [
+      r.photo_path ? el('div', { class: 'story-side' }, [
         photo,
         r.photo_description ? el('p', { class: 'caption', text: r.photo_description }) : null
-      ])
+      ]) : null
     ]);
   }
 
