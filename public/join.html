@@ -174,17 +174,24 @@
       </div>
     </div>
 
-    <!-- Donate points to a fundraiser -->
+    <!-- Donate points to a partner charity or a fundraiser -->
     <div class="form-card" id="donateCard" hidden>
       <h2>Donate my points</h2>
-      <p class="sub">Give points to a fundraiser and MSG Teens turns them into real dollars: <strong id="donateRate">100 points = $1</strong>. Donating doesn't lower your leaderboard spot, all-time total or badges.</p>
+      <p class="sub">Give any number of your points to one of our partner charities (or a fundraiser) and MSG Teens turns them into real dollars: <strong id="donateRate">100 points = $1</strong>. Every donation to a charity is reviewed by MSG Teens, then we send the money to the charity. Donating doesn't lower your leaderboard spot, all-time total or badges.</p>
       <div class="points-summary">
         <div class="points-tile"><div class="num" id="donateAvailable">0</div><div class="label">Available to donate</div></div>
         <div class="points-tile"><div class="num" id="donateGiven">0</div><div class="label">Points donated</div></div>
         <div class="points-tile"><div class="num" id="donateDollars">$0.00</div><div class="label">Raised by you</div></div>
       </div>
-      <div class="fundraisers" id="donateList"></div>
       <p class="form-msg" id="donateMsg" hidden></p>
+      <div class="fundraisers" id="donateList"></div>
+      <div class="table-wrap my-donations" id="myDonations" hidden>
+        <h3 class="fundraisers-head">My donations</h3>
+        <table class="history">
+          <thead><tr><th>To</th><th>Points</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody id="myDonationRows"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Log my impact -->
@@ -424,31 +431,31 @@ const db = MSG.db;
   }
 
   // ── Donate my points ──
-  // Each open fundraiser gets a small "points → $" form. Only Teen accounts
-  // that can earn points can donate (donate_points() checks this too).
+  // Each open partner charity (and fundraiser) gets a small "points → $"
+  // form. Only Teen accounts that can earn points can donate (the database
+  // checks this too). Donations to a charity wait for an admin to approve.
   async function loadDonations() {
     $('donateCard').hidden = !account.can_earn_points;
     if (!account.can_earn_points) return;
-    const [{ data: funds, error }, { data: rules }] = await Promise.all([db.rpc('get_fundraisers'), db.rpc('get_points_settings')]);
-    if (error) console.error(error);
+    const [{ data: partners, error: partnerError }, { data: funds, error }, { data: rules }, { data: mine }] = await Promise.all([
+      db.rpc('get_charity_partners'), db.rpc('get_fundraisers'), db.rpc('get_points_settings'),
+      db.from('point_donations').select('id, created_at, points, status, admin_note, charity_id, fundraiser_id').order('created_at', { ascending: false })
+    ]);
+    if (error || partnerError) console.error(error || partnerError);
     const rate = ((rules || []).find(r => r.key === 'points_per_dollar') || {}).value || 100;
     const toDollars = pts => MSG.dollars(pts / rate);
+    const given = (mine || []).filter(d => d.status === 'approved').reduce((n, d) => n + d.points, 0);
     $('donateRate').textContent = rate + ' points = $1';
     $('donateAvailable').textContent = account.points_available;
     $('donateGiven').textContent = account.points_donated;
-    $('donateDollars').textContent = toDollars(account.points_donated);
+    $('donateDollars').textContent = toDollars(given);
 
-    const open = (funds || []).filter(f => f.active);
-    if (!open.length) {
-      $('donateList').replaceChildren(make('p', 'why', error ? 'Fundraisers couldn\'t load right now.' : 'No fundraisers are open right now. Check back soon!'));
-      return;
-    }
-    $('donateList').replaceChildren(...open.map(f => {
-      const card = MSG.fundraiserCard(f);
+    // One donate form under a partner or fundraiser card.
+    const donateForm = (card, target, rpc, args, thanks) => {
       const form = make('form', 'inline-form');
       const input = make('input', 'plain-input');
       Object.assign(input, { type: 'number', min: 1, step: 1, max: account.points_available, placeholder: 'Points to donate', required: true });
-      input.setAttribute('aria-label', 'Points to donate to ' + f.name);
+      input.setAttribute('aria-label', 'Points to donate to ' + target.name);
       const worth = make('span', 'why', '');
       input.addEventListener('input', () => { worth.textContent = input.value > 0 ? '= ' + toDollars(input.value) : ''; });
       const btn = make('button', 'btn-outline', 'Donate');
@@ -458,19 +465,55 @@ const db = MSG.db;
       form.addEventListener('submit', async e => {
         e.preventDefault();
         const points = Number(input.value);
-        if (!confirm('Donate ' + points + ' points (' + toDollars(points) + ') to ' + f.name + '? This can\'t be undone.')) return;
+        if (!confirm('Donate ' + points + ' points (' + toDollars(points) + ') to ' + target.name + '?')) return;
         btn.disabled = true;
-        const { error: donateError } = await db.rpc('donate_points', { fundraiser_id: f.id, points });
+        const { error: donateError } = await db.rpc(rpc, Object.assign({ points }, args));
         if (donateError) {
           btn.disabled = false;
           return showMessage(donateError.message, true, $('donateMsg'));
         }
         account = await MSG.account(true);
-        loadDonations();
-        showMessage('✓ Thank you! You gave ' + points + ' points (' + toDollars(points) + ') to ' + f.name + '.', false, $('donateMsg'));
+        await loadDonations();
+        showMessage(thanks(points), false, $('donateMsg'));
       });
       card.appendChild(form);
       return card;
+    };
+
+    const openPartners = (partners || []).filter(c => c.active);
+    const openFunds = (funds || []).filter(f => f.active);
+    const list = [];
+    if (openPartners.length) {
+      list.push(make('h3', 'fundraisers-head', 'Our partner charities'));
+      openPartners.forEach(c => list.push(donateForm(MSG.partnerCard(c), c, 'donate_to_charity', { charity_id: c.id },
+        points => '✓ Thank you! Your ' + points + ' points (' + toDollars(points) + ') for ' + c.name
+          + ' are on hold while MSG Teens reviews the donation. You\'ll see it under "My donations".')));
+    }
+    if (openFunds.length) {
+      list.push(make('h3', 'fundraisers-head', 'Fundraisers'));
+      openFunds.forEach(f => list.push(donateForm(MSG.fundraiserCard(f), f, 'donate_points', { fundraiser_id: f.id },
+        points => '✓ Thank you! You gave ' + points + ' points (' + toDollars(points) + ') to ' + f.name + '.')));
+    }
+    if (!list.length) {
+      list.push(make('p', 'why', error || partnerError ? 'Charities couldn\'t load right now.' : 'No partner charities are taking donations right now. Check back soon!'));
+    }
+    $('donateList').replaceChildren(...list);
+
+    // My donations, with where each one is in review.
+    const names = {};
+    (partners || []).forEach(c => { names['c' + c.id] = c.name; });
+    (funds || []).forEach(f => { names['f' + f.id] = f.name; });
+    const statusText = { pending: 'Being reviewed', approved: 'Approved', declined: 'Declined (points returned)' };
+    $('myDonations').hidden = !(mine || []).length;
+    $('myDonationRows').replaceChildren(...(mine || []).map(d => {
+      const tr = make('tr');
+      const to = make('td', null, names[d.charity_id ? 'c' + d.charity_id : 'f' + d.fundraiser_id] || 'A past charity');
+      if (d.status === 'declined' && d.admin_note) to.appendChild(make('span', 'why', d.admin_note));
+      const status = make('td');
+      status.appendChild(make('span', 'status-pill ' + d.status, statusText[d.status]));
+      tr.append(to, make('td', null, d.points + ' (' + toDollars(d.points) + ')'),
+                make('td', null, new Date(d.created_at).toLocaleDateString()), status);
+      return tr;
     }));
   }
 

@@ -70,6 +70,19 @@ which the page loads.
   once you record what you've paid. Open and finished fundraisers are listed on
   How Points Work. The dollars are a promise from MSG Teens (or a sponsor), so
   only open a fundraiser you can pay out.
+- **Partner charities (donating points to a charity):** teens can only donate
+  to charities you've added in the admin panel → **Partners** tab (name,
+  description, website, and a private contact). They can give any number of
+  points they have available, at the same `points_per_dollar` rate. Every
+  donation to a partner comes through you: it starts as "Needs review" in the
+  admin panel → **Donations** tab (admins also get a "donation to review"
+  email), and the teen's points are held. **Approve** adds it to what MSG
+  Teens owes that charity; **Decline** gives the points back with your reason.
+  The Donations tab filters by status and by partner; the Partners tab shows
+  each charity's approved dollars, what's waiting, and what's owed once you
+  record what you've paid. Untick "Open" to stop new donations to a charity.
+  Partners are listed (without contact details or donor names) on How Points
+  Work and the Account page.
 - **Withdrawing consent:** the approval page and parent accounts have "Remove
   my teen's story or photo"; it hides it right away and emails admins. Every
   decision is stored in `consent_records` (admin panel → Consent tab).

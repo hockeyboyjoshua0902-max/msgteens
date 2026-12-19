@@ -75,13 +75,14 @@
   </div>
 </section>
 
-<!-- Fundraisers: filled from get_fundraisers(); hidden until there is one -->
+<!-- Partner charities and fundraisers: filled from get_charity_partners() and
+     get_fundraisers(); hidden until there is one -->
 <section class="section" id="fundraisers" hidden>
   <div class="container narrow">
     <div class="section-header">
-      <p class="eyebrow">Fundraisers</p>
-      <h2>Donate your points</h2>
-      <p>Teens can give their points to a fundraiser, and MSG Teens turns them into real dollars: <strong id="rateLine">100 points = $1</strong>. Donating never lowers a teen's leaderboard spot or badges.</p>
+      <p class="eyebrow">Donate your points</p>
+      <h2>Turn points into real dollars</h2>
+      <p>Teens can give any number of their points to one of our partner charities, and MSG Teens turns them into real dollars: <strong id="rateLine">100 points = $1</strong>. MSG Teens reviews every donation and sends the money to the charity. We only work with charities we've partnered with. Donating never lowers a teen's leaderboard spot or badges.</p>
     </div>
     <div class="fundraisers" id="fundraiserList"></div>
     <div class="section-footer"><a class="btn-primary" href="join.html#donateCard">Donate my points →</a></div>
@@ -149,16 +150,34 @@
     }
   })();
 
-  // Open fundraisers first, then finished ones with what they raised.
+  // Partner charities (current ones first, then past partners), then open
+  // fundraisers and finished ones with what they raised.
   (async () => {
     if (!MSG.db) return;
-    const { data, error } = await MSG.db.rpc('get_fundraisers');
-    if (error || !data.length) { if (error) console.error(error); return; }
-    document.getElementById('fundraiserList').replaceChildren(...data.map(f => {
-      const card = MSG.fundraiserCard(f);
-      if (!f.active) card.insertBefore(MSG.make('p', 'ts-tag', 'Finished'), card.firstChild);
-      return card;
-    }));
+    const [partners, funds] = await Promise.all([MSG.db.rpc('get_charity_partners'), MSG.db.rpc('get_fundraisers')]);
+    [partners, funds].forEach(r => { if (r.error) console.error(r.error); });
+    const cards = [];
+    const heading = text => MSG.make('h3', 'fundraisers-head', text);
+    const partnerList = partners.data || [];
+    if (partnerList.length) {
+      cards.push(heading('Our partner charities'));
+      partnerList.forEach(c => {
+        const card = MSG.partnerCard(c);
+        if (!c.active) card.firstChild.textContent = 'Past partner';
+        cards.push(card);
+      });
+    }
+    const fundList = funds.data || [];
+    if (fundList.length) {
+      cards.push(heading('Fundraisers'));
+      fundList.forEach(f => {
+        const card = MSG.fundraiserCard(f);
+        if (!f.active) card.insertBefore(MSG.make('p', 'ts-tag', 'Finished'), card.firstChild);
+        cards.push(card);
+      });
+    }
+    if (!cards.length) return;
+    document.getElementById('fundraiserList').replaceChildren(...cards);
     document.getElementById('fundraisers').hidden = false;
   })();
 </script>
