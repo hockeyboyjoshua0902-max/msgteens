@@ -1,7 +1,7 @@
 /* MSG Teens — shared styles for every page */
 :root {
-  --blue: #0E5A5E;
-  --blue-dark: #093F42;
+  --blue: #13577E;
+  --blue-dark: #0D3D59;
   --blue-light: #92D7CF;
   --blue-pale: #FFF9CD;
   --black: #111111;
@@ -96,10 +96,10 @@ nav {
 .btn-primary {
   background: var(--blue); color: var(--white); border: none;
   padding: 14px 32px;
-  box-shadow: 0 4px 16px rgba(14,90,94,0.3);
+  box-shadow: 0 4px 16px rgba(19,87,126,0.3);
   transition: transform 0.15s, box-shadow 0.15s;
 }
-.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(14,90,94,0.4); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(19,87,126,0.4); }
 .btn-secondary {
   border: 2px solid var(--black); color: var(--black); background: none;
   padding: 12px 28px; transition: background 0.15s, color 0.15s;
