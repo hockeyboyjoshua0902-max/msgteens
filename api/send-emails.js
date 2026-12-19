@@ -98,7 +98,7 @@ function render({ paragraphs, buttons }) {
     + '<p style="font-size:20px;font-weight:bold">MSG Teens</p>'
     + paragraphs.map(p => '<p>' + escapeHtml(p) + '</p>').join('')
     + '<p>' + buttons.map(([label, url], i) => '<a href="' + escapeHtml(url) + '" style="display:inline-block;margin:4px 8px 4px 0;padding:10px 22px;border-radius:50px;text-decoration:none;font-weight:bold;'
-      + (i === 0 ? 'background:#0099CC;color:#fff' : 'border:2px solid #0099CC;color:#0099CC') + '">' + escapeHtml(label) + '</a>').join('') + '</p>'
+      + (i === 0 ? 'background:#0E5A5E;color:#fff' : 'border:2px solid #0E5A5E;color:#0E5A5E') + '">' + escapeHtml(label) + '</a>').join('') + '</p>'
     + '<p style="color:#888;font-size:13px">— MSG Teens</p></div>';
   return { text, html };
 }
